@@ -1116,7 +1116,7 @@ footer a:hover { color: var(--brand-700); }
 }
 .contact-layout h2 { margin-bottom: 14px; font-size: 1.45rem; }
 .contact-info > p { text-wrap: balance; }
-.contact-layout .card h2 { font-size: 1.9rem; margin-bottom: 30px; }
+.contact-layout .card h2 { font-size: clamp(1.5rem, 4vw, 1.9rem); margin-bottom: 24px; }
 .contact-methods { margin-block: 36px; }
 .contact-methods a {
   display: flex;
@@ -1132,20 +1132,52 @@ footer a:hover { color: var(--brand-700); }
 .contact-methods svg, .contact-methods a:hover { color: var(--brand-700); }
 .contact-form-card { container-type: inline-size; min-width: 0; }
 .contact-layout .inquiry-form {
+  --field-inset: 16px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 14px;
+  gap: 20px;
 }
 .inquiry-form :is(input, select, textarea) {
+  min-width: 0;
+  padding-inline: var(--field-inset);
   font-size: 1rem;
+  line-height: 1.5;
   box-shadow: none;
   backdrop-filter: none;
   background: #0209148a;
   border-color: var(--line);
   border-radius: 11px;
-  resize: vertical;
 }
-.inquiry-form :is(input, select, textarea):focus { border-color: var(--brand-400); }
-.inquiry-form textarea { min-height: 126px; }
+.inquiry-form :is(input, select) { height: 52px; }
+.inquiry-form :is(input, textarea)::placeholder {
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.inquiry-form :is(input, select, textarea):focus {
+  outline: 2px solid var(--brand-400);
+  outline-offset: -2px;
+  background-color: rgb(var(--brand-600-rgb) / 0.06);
+}
+.inquiry-type {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.inquiry-type select {
+  appearance: none;
+  padding-inline-end: calc(var(--field-inset) + 28px);
+  cursor: pointer;
+}
+.inquiry-type svg {
+  position: absolute;
+  inset-inline-end: var(--field-inset);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+.inquiry-type select:focus + svg { color: var(--brand-700); }
+.inquiry-form textarea { min-height: 126px; resize: vertical; }
 .inquiry-form label:has(textarea), .inquiry-form p, .inquiry-form .button { grid-column: 1 / -1; }
 .inquiry-form p:empty { display: none; }
 @media (min-width: 881px) and (max-width: 1140px) {
@@ -1161,11 +1193,11 @@ footer a:hover { color: var(--brand-700); }
   .contact-methods { margin: 0 0 22px; }
   .contact-methods a { padding-block: 15px; }
 }
-@container (max-width: 385px) {
-  .contact-layout .inquiry-form { grid-template-columns: 1fr; }
-}
 @container (max-width: 440px) {
-  .inquiry-form :is(input, select, textarea) { padding-inline: 10px; }
+  .contact-layout .inquiry-form { --field-inset: 12px; column-gap: 14px; }
+}
+@container (max-width: 395px) {
+  .contact-layout .inquiry-form { --field-inset: 14px; grid-template-columns: 1fr; gap: 16px; }
 }
 
 .inquiry-form,

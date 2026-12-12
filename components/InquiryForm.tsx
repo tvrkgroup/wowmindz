@@ -45,10 +45,15 @@ export default function InquiryForm() {
     <form className="inquiry-form" onSubmit={onSubmit}>
       <label>
         Message type
-        <select value={type} onChange={(event) => setType(event.target.value as "feedback" | "inquiry")}>
-          <option value="inquiry">Project inquiry</option>
-          <option value="feedback">Feedback</option>
-        </select>
+        <span className="inquiry-type">
+          <select value={type} onChange={(event) => setType(event.target.value as "feedback" | "inquiry")}>
+            <option value="inquiry">Project inquiry</option>
+            <option value="feedback">Feedback</option>
+          </select>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
       </label>
       <label>
         Name
