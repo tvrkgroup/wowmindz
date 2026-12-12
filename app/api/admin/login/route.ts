@@ -1,7 +1,34 @@
 import { isIP } from "node:net";
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 import { NextResponse } from "next/server";
-import { adminLoginConfigured, checkAdminPassword, isAdminOrigin, issueVerifiedSession } from "@/lib/admin-auth";
-import { beginPasskey, completePasskey, passkeyOrigin } from "@/lib/admin-passkey";
+import {
+  beginGoogleLogin, googleAdminAccount, googleLoginNonce, isAdminOrigin, issueVerifiedSession,
+} from "@/lib/admin-auth";
+
+const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+
+async function verifyGoogleToken(token: string, account: { clientId: string; email: string }, nonce: string) {
+  try {
+    const { payload } = await jwtVerify(token, googleKeys, {
+      algorithms: ["RS256"],
+      issuer: ["https://accounts.google.com", "accounts.google.com"],
+      audience: account.clientId,
+      requiredClaims: ["sub", "exp", "iat"],
+      maxTokenAge: "5m",
+      clockTolerance: 5,
+    });
+    return payload.aud === account.clientId && (!("azp" in payload) || payload.azp === account.clientId)
+      && typeof payload.sub === "string" && !!payload.sub
+      && payload.nonce === nonce && payload.email_verified === true
+      && typeof payload.email === "string" && payload.email.toLowerCase() === account.email;
+  } catch (error) {
+    if (error instanceof errors.JWTClaimValidationFailed || error instanceof errors.JWTExpired ||
+        error instanceof errors.JWTInvalid || error instanceof errors.JWSInvalid ||
+        error instanceof errors.JWSSignatureVerificationFailed || error instanceof errors.JOSEAlgNotAllowed ||
+        error instanceof errors.JWKSNoMatchingKey) return false;
+    throw error;
+  }
+}
 
 const MAX_ATTEMPTS = 6;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -21,21 +48,14 @@ function failure(status: number, message: string, headers?: HeadersInit) {
 
 export async function POST(request: Request) {
   if (!isAdminOrigin(request)) return failure(403, "Sign in from the admin page.");
-  const origin = passkeyOrigin(request);
-  if (!origin) return failure(403, "Sign in at www.wowmindz.com/admin.");
-  if (!adminLoginConfigured()) return failure(503, "Sign-in is unavailable. Contact the site owner.");
+  const account = googleAdminAccount();
+  if (!account) return failure(503, "Sign-in is unavailable. Contact the site owner.");
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return failure(415, "Use the sign-in form.");
   }
   if (Number(request.headers.get("content-length")) > 65536) return failure(413, "Invalid request.");
 
   const body = await request.json().catch(() => null);
-  const verifying = body?.credential !== undefined;
-  if (!verifying && (typeof body?.username !== "string" || !body.username.trim() || body.username.length > 128 ||
-      typeof body.password !== "string" || !body.password || body.password.length > 512)) {
-    return failure(400, "Enter a valid username and password.");
-  }
-
   const key = clientKey(request);
   const now = Date.now();
   const bucket = attempts.get(key);
@@ -45,18 +65,17 @@ export async function POST(request: Request) {
     });
   }
 
-  try {
-    if (verifying) {
-      if (!await completePasskey(origin, body.credential)) {
-        return failure(401, "Passkey verification expired or failed. Please start again.");
-      }
-      await issueVerifiedSession();
-      attempts.delete(key);
-      return NextResponse.json({ ok: true });
-    }
+  if (body?.action === "start") {
+    return NextResponse.json(await beginGoogleLogin(), { headers: { "Cache-Control": "no-store" } });
+  }
+  if (typeof body?.credential !== "string" || !body.credential || body.credential.length > 16384) {
+    return failure(400, "Use Sign in with Google.");
+  }
+  const nonce = await googleLoginNonce();
+  if (!nonce) return failure(401, "Sign-in expired. Reload this page and try again.");
 
-    const username = checkAdminPassword(body.username, body.password);
-    if (!username) {
+  try {
+    if (!await verifyGoogleToken(body.credential, account, nonce)) {
       if (bucket && bucket.expires > now) {
         bucket.attempts++;
       } else {
@@ -66,14 +85,14 @@ export async function POST(request: Request) {
         }
         attempts.set(key, { attempts: 1, expires: now + WINDOW_MS });
       }
-      return failure(401, "Invalid username or password.");
+      return failure(401, "Sign-in failed. Use the authorized Google account or reload to try again.");
     }
 
-    const step = await beginPasskey(origin, username);
-    if (!step) return failure(409, "Another sign-in started. Please try again.");
-    return NextResponse.json({ ok: true, step });
+    await issueVerifiedSession();
+    attempts.delete(key);
+    return NextResponse.json({ ok: true });
   } catch {
-    console.error("[admin] Unable to complete the passkey operation.");
-    return failure(503, "Device verification is unavailable. Please try again later.");
+    console.error("[admin] Google sign-in verification unavailable.");
+    return failure(503, "Cannot verify Google sign-in right now. Please try again later.");
   }
 }

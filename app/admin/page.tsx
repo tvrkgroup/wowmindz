@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminLogin from "@/components/admin/AdminLogin";
-import { adminLoginConfigured, getAuthenticatedAdminUsername } from "@/lib/admin-auth";
+import { googleAdminAccount, getAuthenticatedAdminUsername } from "@/lib/admin-auth";
 import { getSiteConfig } from "@/lib/site-config";
 import "./admin.css";
 
@@ -16,7 +16,7 @@ export default async function AdminPage() {
     <div className="wm-admin">
       {username
         ? <AdminDashboard username={username} initialConfig={await getSiteConfig()} />
-        : <AdminLogin configured={adminLoginConfigured()} />}
+        : <AdminLogin configured={googleAdminAccount() !== null} />}
     </div>
   );
 }

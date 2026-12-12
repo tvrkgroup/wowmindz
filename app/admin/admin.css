@@ -72,12 +72,12 @@
   font: inherit;
   cursor: pointer;
 }
-.wm-admin :is(.wm-select, .wm-search, .wm-credential) { display: flex; align-items: center; position: relative; }
+.wm-admin :is(.wm-select, .wm-search) { display: flex; align-items: center; position: relative; }
 .wm-admin select { cursor: pointer; appearance: none; padding-right: 36px; text-overflow: ellipsis; }
-.wm-credential > svg, .wm-select > svg, .wm-search > svg { position: absolute; color: var(--quiet); pointer-events: none; }
+.wm-select > svg, .wm-search > svg { position: absolute; color: var(--quiet); pointer-events: none; }
 .wm-select > svg { right: 12px; }
-.wm-search > svg, .wm-credential > svg { left: 15px; }
-.wm-admin .wm-search input, .wm-admin .wm-credential input { padding-left: 44px; }
+.wm-search > svg { left: 15px; }
+.wm-admin .wm-search input { padding-left: 44px; }
 .wm-admin .wm-icon, .wm-admin .wm-btn, .wm-admin .wm-link, .wm-return {
   display: inline-flex;
   justify-content: center;
@@ -149,14 +149,12 @@
   gap: 36px;
 }
 .wm-return { justify-self: end; color: var(--quiet); }
-.wm-access form { width: min(100%, 408px); justify-self: center; padding-bottom: 9vh; }
+.wm-signin { width: min(100%, 380px); min-width: 0; justify-self: center; padding-bottom: 9vh; }
 .wm-access h1 { font-size: clamp(2rem, 3vw, 2.9rem); margin: 16px 0 12px; }
-.wm-access form > p:first-of-type { margin-bottom: 36px; }
-.wm-access label { margin: 20px 0 8px; }
-.wm-access .wm-credential input { min-height: 54px; padding-right: 52px; border-radius: 12px; font-size: 1rem; }
-.wm-credential .wm-icon { position: absolute; right: 6px; }
-.wm-access .wm-btn { width: 100%; min-height: 52px; margin-top: 28px; font-size: 1rem; gap: 14px; }
-.wm-access .wm-passkey-back { width: 100%; margin-top: 14px; min-height: 44px; }
+.wm-signin > p:first-of-type { margin-bottom: 30px; }
+.wm-google { width: 100%; min-height: 40px; color-scheme: light; }
+.wm-signin [role="status"] { min-height: 40px; font-size: 0.9rem; }
+.wm-signin .wm-link { margin-top: 12px; min-height: 44px; }
 
 /* Workspace */
 .wm-studio {
@@ -517,8 +515,8 @@ html:has(.wm-admin dialog[open]) { overflow: hidden; }
   .wm-landscape .wm-mark img { width: 35px; }
   .wm-landscape p { font-size: 1.45rem; }
   .wm-access { display: flex; flex-direction: column-reverse; gap: 16px; padding: 36px 24px 24px; }
-  .wm-access form { padding-bottom: 0; }
-  .wm-access form > p:first-of-type { margin-bottom: 22px; }
+  .wm-signin { padding-bottom: 0; }
+  .wm-signin > p:first-of-type { margin-bottom: 24px; }
   .wm-access h1 { margin-top: 10px; }
   .wm-overview, .wm-editor { grid-template-columns: minmax(0,1fr); }
   .wm-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }

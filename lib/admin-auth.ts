@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 
 const production = process.env.NODE_ENV === "production";
 const COOKIE_NAME = production ? "__Host-wm_admin" : "wm_admin";
-export const CHALLENGE_COOKIE = production ? "__Host-wm_challenge" : "wm_challenge";
-export const CHALLENGE_SECONDS = 120;
+const CHALLENGE_COOKIE = production ? "__Host-wm_google" : "wm_google";
+const CHALLENGE_SECONDS = 600;
 const SESSION_AGE_SECONDS = 2 * 60 * 60;
 const cookieOptions = {
   httpOnly: true,
@@ -15,26 +15,20 @@ const cookieOptions = {
 } as const;
 
 function credentials() {
-  const username = process.env.ADMIN_USERNAME?.trim();
-  const password = process.env.ADMIN_PASSWORD;
+  const email = process.env.ADMIN_GOOGLE_EMAIL?.trim().toLowerCase();
+  const clientId = process.env.ADMIN_GOOGLE_CLIENT_ID?.trim();
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
 
-  const invalid = !username || username.length > 128 ? "ADMIN_USERNAME"
-    : !password || Array.from(password.trim()).length < 15 || password.length > 512 ||
-      password.trim().toLowerCase() === username.toLowerCase() ? "ADMIN_PASSWORD"
-    : !secret || secret.length < 32 || secret === "replace-with-a-long-random-secret" ||
-      secret === password.trim() ? "ADMIN_SESSION_SECRET" : null;
-  if (invalid || !username || !password || !secret) {
-    if (process.env.VERCEL_ENV === "production") {
-      console.error("[admin] Missing or invalid production setting:", invalid);
-    }
-    return null;
-  }
-  return { username, password, secret };
+  if (!email || !/^[a-z0-9.]+@gmail\.com$/.test(email) ||
+      !clientId || !/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(clientId) ||
+      !secret || secret.length < 32 || secret === "replace-with-a-long-random-secret" ||
+      secret === clientId || secret === email) return null;
+  return { email, clientId, secret };
 }
 
-export function adminLoginConfigured() {
-  return credentials() !== null;
+export function googleAdminAccount() {
+  const config = credentials();
+  return config ? { clientId: config.clientId, email: config.email } : null;
 }
 
 function mac(key: string, value: string) {
@@ -48,29 +42,29 @@ function equalMac(a: string, b: string) {
 
 type Credentials = NonNullable<ReturnType<typeof credentials>>;
 
-// A credential rotation invalidates outstanding sessions without putting credentials in the cookie.
+// Rotating the owner, OAuth client or secret invalidates outstanding sessions.
 function signature(config: Credentials, payload: string) {
-  const key = mac(config.secret, JSON.stringify(["wm-admin-v3", config.username, config.password]));
+  const key = mac(config.secret, JSON.stringify(["wm-google-v1", config.clientId, config.email]));
   return mac(key, payload);
 }
 
-export function checkAdminPassword(username: string, password: string) {
+// Google receives only a digest, never the browser's HttpOnly challenge cookie.
+export async function beginGoogleLogin() {
   const config = credentials();
   if (!config) return null;
-  const account = (name: string, pass: string) =>
-    mac(config.secret, JSON.stringify([name.trim().toLowerCase(), pass]));
-  return equalMac(account(username, password), account(config.username, config.password)) ? config.username : null;
-}
-
-export function challengeBinding(nonce: string) {
-  const config = credentials();
-  if (!config) throw new Error("Sign-in unavailable");
-  return signature(config, "challenge:" + nonce);
-}
-
-export async function setChallengeCookie(nonce: string) {
+  const challenge = Date.now() + "." + randomBytes(24).toString("base64url");
   const jar = await cookies();
-  jar.set(CHALLENGE_COOKIE, nonce, { ...cookieOptions, maxAge: CHALLENGE_SECONDS });
+  jar.set(CHALLENGE_COOKIE, challenge, { ...cookieOptions, maxAge: CHALLENGE_SECONDS });
+  return { clientId: config.clientId, nonce: signature(config, "google:" + challenge) };
+}
+
+export async function googleLoginNonce() {
+  const config = credentials();
+  const challenge = (await cookies()).get(CHALLENGE_COOKIE)?.value;
+  if (!config || !challenge || !/^\d{13}\.[\w-]{32}$/.test(challenge)) return null;
+  const age = Date.now() - Number(challenge.split(".")[0]);
+  if (age < 0 || age >= CHALLENGE_SECONDS * 1000) return null;
+  return signature(config, "google:" + challenge);
 }
 
 export async function issueVerifiedSession() {
@@ -90,7 +84,8 @@ export function verifySessionToken(token: string | undefined) {
   const expected = signature(config, issuedAt + "." + nonce);
   if (!equalMac(supplied, expected)) return null;
   const age = Date.now() - Number(issuedAt);
-  return age >= 0 && age < SESSION_AGE_SECONDS * 1000 ? config.username : null;
+  // This label also appears in public media metadata. Never expose the owner's email.
+  return age >= 0 && age < SESSION_AGE_SECONDS * 1000 ? "WowMindz" : null;
 }
 
 export async function getAuthenticatedAdminUsername() {
@@ -115,7 +110,10 @@ export function isAdminOrigin(request: Request) {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return false;
   const host = request.headers.get("host");
-  const protocol = production ? "https:" : new URL(request.url).protocol;
+  if (production || process.env.VERCEL) {
+    return host === "www.wowmindz.com" && request.headers.get("origin") === "https://www.wowmindz.com";
+  }
+  const protocol = new URL(request.url).protocol;
   return !!host && request.headers.get("origin") === protocol + "//" + host;
 }
 
