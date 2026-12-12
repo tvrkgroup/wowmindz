@@ -7,6 +7,7 @@ import ProjectGallery from "@/components/projects/ProjectGallery";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { simpleMarkupToHtml } from "@/lib/rich-text";
+import { isArchivedWebsite } from "@/content/portfolio";
 
 export default async function ProjectDetailPage({ params }: { params: { slug: string } }) {
   await enforcePageVisibility("academics");
@@ -25,7 +26,7 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
           <h1>{project.title}</h1>
           <div className="projects-detail-head">
             <p className="article-date">{project.company}</p>
-            {project.website ? (
+            {project.website && !isArchivedWebsite(project.website) ? (
               <a href={project.website} target="_blank" rel="noreferrer" className="button secondary">
                 Visit website <Arrow direction="up-right" />
               </a>

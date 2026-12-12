@@ -9,7 +9,7 @@ export default function SurfaceMotion() {
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const surfaces = document.querySelectorAll<HTMLElement>(
-      ".card, .info-card, .projects-card, .article-preview-card, [data-interactive-surface], [data-reveal], [data-flow] h2, .footer-grid > div, .article-content, .contact-methods, .article-hero-image",
+      ".card, .info-card, .projects-card, .article-preview-card, [data-interactive-surface], [data-reveal], [data-flow] h2, .article-content, .contact-methods, .article-hero-image",
     );
     const observer = new IntersectionObserver(
       (entries) => {
@@ -20,13 +20,16 @@ export default function SurfaceMotion() {
           element.dataset.entered = "true";
           if (reducedMotion.matches || pathname.startsWith("/admin") || element.matches(":focus-within")) return;
           const index = Array.from(element.parentElement?.children ?? []).indexOf(element);
-          element.animate(
-            [
-              { opacity: 0.55, translate: "0 20px" },
-              { opacity: 1, translate: "0 0" },
-            ],
-            { duration: 650, delay: Math.min(index, 3) * 65, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" },
-          );
+          const timing = { duration: 620, delay: Math.min(index, 3) * 65, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" } as const;
+          if (element.dataset.reveal === "project") {
+            element.animate([{ opacity: 0.55, scale: 0.96 }, { opacity: 1, scale: 1 }], timing);
+          } else if (element.closest(".process")) {
+            element.animate([{ opacity: 0.6, translate: "-18px 0" }, { opacity: 1, translate: "0 0" }], timing);
+          } else if (pathname === "/") {
+            element.animate([{ opacity: 0.55, translate: "0 20px" }, { opacity: 1, translate: "0 0" }], timing);
+          } else if (!element.dataset.reveal) {
+            element.animate([{ opacity: 0.7 }, { opacity: 1 }], timing);
+          }
         });
       },
     );

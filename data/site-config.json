@@ -10,13 +10,14 @@
     "home",
     "about",
     "academics",
+    "whyUs",
     "blog",
     "contact"
   ],
   "menuPages": [
     "home",
     "academics",
-    "blog",
+    "whyUs",
     "about",
     "contact"
   ],

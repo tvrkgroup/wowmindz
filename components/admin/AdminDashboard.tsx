@@ -19,6 +19,7 @@ const PAGE_LABELS: Record<ManagedPageKey, string> = {
   home: "Home",
   about: "About",
   academics: "Services",
+  whyUs: "Why Us",
   admissions: "Admissions",
   campus: "Campus",
   activities: "Activities",

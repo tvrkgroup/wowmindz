@@ -710,7 +710,7 @@ img[src="/assets/branding/logo.svg"] { filter: brightness(0) invert(1); }
 .page-hero {
   padding: var(--space-section) 0 0;
 }
-.page-hero .container { padding-bottom: 44px; }
+.page-hero .container { padding-bottom: 44px; border-bottom: 1px solid var(--line); }
 .page-hero h1 { max-width: 18ch; font-size: clamp(2.8rem, 6vw, 5.7rem); letter-spacing: -0.06em; }
 .page-hero h1 + p { max-width: 54ch; margin-top: 22px; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.2rem); }
 .page-hero .button { margin-top: 26px; }
@@ -758,7 +758,6 @@ footer a:hover { color: var(--brand-700); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-flow] { border-top: 1px solid var(--line); }
-  .page-hero .container { border-bottom: 1px solid var(--line); }
 }
 
 /* Studio */

@@ -12,8 +12,7 @@ function connect(svg: SVGSVGElement) {
   const grid = footer?.querySelector(".container");
   if (!footer || !grid) return;
 
-  const sections = Array.from(shell.querySelectorAll<HTMLElement>("[data-flow], .section:not(.article-detail)"));
-  const contactForm = shell.querySelector(".contact-form-card");
+  const sections = Array.from(shell.querySelectorAll<HTMLElement>("[data-flow]"));
   const source = shell.querySelector("[data-flow-start] svg");
   const track = svg.querySelector("path")!;
   const pulse = svg.querySelector("use")!;
@@ -47,12 +46,6 @@ function connect(svg: SVGSVGElement) {
     const footerY = footer.getBoundingClientRect().top - top;
     const origin = source?.getBoundingClientRect();
     const breaks = sections.map((section) => section.getBoundingClientRect().top - top + 20);
-    // Contact has a gap between its columns only when they stack.
-    if (contactForm && contactForm.previousElementSibling) {
-      const previous = contactForm.previousElementSibling.getBoundingClientRect();
-      const formTop = contactForm.getBoundingClientRect().top;
-      if (formTop > previous.bottom) breaks.push((formTop + previous.bottom) / 2 - top);
-    }
     const startY = origin ? origin.bottom - top + 5 : (breaks[0] ?? 176) - 36;
     const startX = origin ? origin.left + origin.width / 2 : width - inset;
     const maxScroll = Math.max(1, shell.offsetHeight - window.innerHeight);
@@ -110,6 +103,7 @@ export default function SectionFlow() {
   const ref = useRef<SVGSVGElement>(null);
   const pathname = usePathname();
   useEffect(() => {
+    if (pathname !== "/") return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let disconnect: (() => void) | undefined;
     function update() {
@@ -124,7 +118,7 @@ export default function SectionFlow() {
     };
   }, [pathname]);
 
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname !== "/") return null;
   return (
     <svg className={styles.flow} ref={ref} aria-hidden="true" focusable="false">
       <path id="studio-flow" />

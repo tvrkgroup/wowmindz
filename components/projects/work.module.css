@@ -1,0 +1,148 @@
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.45fr);
+  align-items: center;
+  gap: clamp(24px, 4.2vw, 68px);
+}
+.choices {
+  display: grid;
+  gap: 4px;
+  max-height: 560px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.choices button {
+  text-align: left;
+  display: grid;
+  grid-template-columns: clamp(68px, 6.8vw, 102px) 1fr;
+  align-items: center;
+  gap: clamp(14px, 1.5vw, 24px);
+  padding: clamp(10px, 1.1vw, 17px);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  transition: background-color 260ms, border-color 260ms;
+}
+.choices button:hover { background-color: var(--glass-bg-weak); }
+.choices button[aria-pressed="true"] {
+  background-color: var(--glass-bg-mid);
+  border-color: rgb(var(--brand-400-rgb) / 0.42);
+}
+.choices button:focus-visible { outline: 2px solid var(--brand-700); outline-offset: -2px; }
+.choices button > span:last-child {
+  color: var(--ink-950);
+  font: 600 clamp(1rem, 1.4vw, 1.2rem)/1.25 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.choices small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font: 500 0.8rem/1.4 var(--font-body);
+  letter-spacing: normal;
+}
+.visual {
+  container-type: inline-size;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 8 / 5;
+  background: var(--panel);
+}
+.choices .visual { border-radius: 7px; }
+.visual img, .art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 700ms var(--ease-out);
+}
+.art {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: linear-gradient(135deg, var(--panel), var(--brand-600));
+  text-align: center;
+  font: 600 7cqw/1.1 var(--font-display);
+}
+.art[data-art="prathipa"] {
+  font: italic 17cqw/1 Georgia, serif;
+  letter-spacing: -0.06em;
+  background:
+    radial-gradient(ellipse at 100% 100%, #ffddaa, transparent 55%),
+    radial-gradient(ellipse at 20% 0%, #f1ad97, transparent 60%),
+    linear-gradient(140deg, #a24136, #581735 55%, #e97c53);
+}
+.art[data-art="ktvr"] {
+  font-size: 18cqw;
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  background:
+    repeating-linear-gradient(115deg, transparent 0 7cqw, #89caff35 7.2cqw, #0e397466 7.5cqw, transparent 13cqw),
+    linear-gradient(120deg, #091629, #205494 50%, #111b32);
+}
+.preview {
+  display: block;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  transition: border-color 300ms;
+}
+.preview:is(:hover, :focus-visible) { border-color: var(--brand-400); }
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(12px, 1.25vw, 22px);
+  font-size: clamp(0.72rem, 1vw, 0.85rem);
+}
+.caption span { color: var(--muted); }
+.caption b { display: none; }
+.caption strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--brand-700);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.caption svg { width: 16px; }
+.stage { min-width: 0; overflow: hidden; border-radius: 18px; box-shadow: var(--glass-shadow-2); }
+.stage .caption { padding: 18px 24px; font-size: 0.9rem; }
+.stage .caption b {
+  display: block;
+  color: var(--ink-950);
+  font: 600 clamp(1.05rem, 1.65vw, 1.35rem)/1.25 var(--font-display);
+  margin-bottom: 4px;
+  letter-spacing: -0.03em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .visual > * { animation: develop 580ms var(--ease-out) backwards; }
+  .preview:is(:hover,:focus-visible) .visual > * { transform: scale(1.035); }
+  @keyframes develop {
+    from { opacity: 0.55; scale: 1.06; }
+    to { opacity: 1; scale: 1; }
+  }
+}
+@media (max-width: 860px) {
+  .showcase { grid-template-columns: 100%; gap: 14px; }
+  .stage { grid-row: 1; }
+  .stage .caption { padding: 14px; min-height: 94px; font-size: 0.77rem; }
+  .choices {
+    grid-auto-flow: column;
+    grid-auto-columns: max(46px, calc((100% - 16px) / 5));
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .choices button { display: block; padding: 4px; border-radius: 10px; min-height: 48px; scroll-snap-align: start; }
+  .choices button > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (max-width: 380px) {
+  .stage .caption { min-height: 114px; }
+}

@@ -5,7 +5,9 @@ import Arrow from "@/components/Arrow";
 import StudioHero from "@/components/StudioHero";
 import { getSiteConfig } from "@/lib/site-config";
 import { enforcePageVisibility } from "@/lib/page-visibility";
-import { capabilities, clientWork } from "@/content/home-content";
+import { capabilities } from "@/content/home-content";
+import { portfolio } from "@/content/portfolio";
+import WorkShowcase from "@/components/projects/WorkShowcase";
 import { getTemplateFeatureFlags } from "@/config/template-config";
 import styles from "./home.module.css";
 
@@ -46,20 +48,15 @@ export default async function Home() {
           </div>
         </section>
         {services && (
-          <section data-flow className={`container ${styles.work}`}>
-            <div>
-              <p className="eyebrow">Selected work</p>
-              <h2>Out in the world</h2>
-              <Link className="text-link" href="/services#selected-work">View project details <Arrow /></Link>
+          <section data-flow className={`container ${styles.section}`} aria-labelledby="portfolio-title">
+            <div className={styles.heading}>
+              <div>
+                <p className="eyebrow">Portfolio</p>
+                <h2 id="portfolio-title">Selected work</h2>
+              </div>
+              <Link className="text-link" href="/services#selected-work">View all work <Arrow /></Link>
             </div>
-            <div>
-              {clientWork.map((project) => (
-                <a key={project.domain} data-reveal className={styles.workLink} href={`https://${project.domain}/`}
-                  target="_blank" rel="noopener noreferrer">
-                  <h3>{project.title}</h3><span>{project.type}</span><Arrow direction="up-right" />
-                </a>
-              ))}
-            </div>
+            <WorkShowcase items={portfolio(config.projects).filter((item) => !item.studioProduct)} />
           </section>
         )}
         <section data-flow className={`container ${styles.end}`}>

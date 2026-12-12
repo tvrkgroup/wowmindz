@@ -5,7 +5,9 @@ import Footer from "@/components/Footer";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { brandLogo } from "@/config/template-config";
-import { capabilities, clientWork } from "@/content/home-content";
+import { capabilities } from "@/content/home-content";
+import { portfolio } from "@/content/portfolio";
+import WorkPreview from "@/components/projects/WorkPreview";
 import Arrow from "@/components/Arrow";
 import styles from "./services.module.css";
 
@@ -14,11 +16,6 @@ export const metadata: Metadata = {
   description:
     "Website development and LexaMent, the modular management platform from WowMindz. Explore EdLexa today, with MedLexa and BldLexa coming soon.",
 };
-
-const featured = [
-  ...clientWork,
-  { title: "LexaMent", domain: "lms.wowmindz.com", type: "Modular management platform" },
-];
 
 const products = [
   {
@@ -56,26 +53,10 @@ const upcoming = [
   },
 ];
 
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
 export default async function ServicesPage() {
   await enforcePageVisibility("academics");
   const config = await getSiteConfig();
-  const published = (config.projects || []).filter(
-    (project) => project.status === "published",
-  );
-  const otherWork = published.filter(
-    (project) =>
-      hostOf(project.website) !== "wowmyspace.com" &&
-      !/wowmyspace/i.test(`${project.title} ${project.slug}`) &&
-      !featured.some((item) => item.domain === hostOf(project.website)),
-  );
+  const work = portfolio(config.projects);
 
   return (
     <div>
@@ -209,66 +190,18 @@ export default async function ServicesPage() {
               <h2 id="work-title">Websites and platforms.</h2>
             </div>
             <p>
-              A selection of websites and platforms we&apos;ve built. Explore
-              the live experiences.
+              Explore live sites, product work and a design study from the studio.
             </p>
           </div>
-          <div className={styles.workList}>
-            {featured.map((work, index) => {
-              const project = published.find(
-                (item) => hostOf(item.website) === work.domain,
-              );
-              return (
-                <article
-                  data-interactive-surface
-                  className={styles.workRow}
-                  key={work.domain}
-                >
-                  <span className={styles.workNumber}>0{index + 1}</span>
-                  <div className={styles.workName}>
-                    <h3>{work.title}</h3>
-                    <p>{work.type}</p>
-                  </div>
-                  <div className={styles.workActions}>
-                    {project && (
-                      <Link
-                        href={`/projects/${project.slug}`}
-                        className={styles.detailLink}
-                      >
-                        View details
-                      </Link>
-                    )}
-                    <a
-                      href={`https://${work.domain}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Visit ${work.domain} (opens in a new tab)`}
-                    >
-                      {work.domain}
-                      <Arrow direction="up-right" />
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-            {otherWork.map((project, index) => (
-              <article
-                data-interactive-surface
-                className={styles.workRow}
-                key={project.id}
-              >
-                <span className={styles.workNumber} aria-hidden="true">
-                  {String(featured.length + index + 1).padStart(2, "0")}
-                </span>
-                <div className={styles.workName}>
-                  <h3>{project.title}</h3>
-                  <p>{project.category}</p>
-                </div>
-                <div className={styles.workActions}>
-                  <Link href={`/projects/${project.slug}`}>
-                    View project <Arrow />
-                  </Link>
-                </div>
+          <div className={styles.workGrid}>
+            {work.map((item) => (
+              <article key={item.website ?? item.details} data-reveal="project" className={styles.project}>
+                <WorkPreview item={item} />
+                <h3>{item.title}</h3>
+                <p>{item.summary}</p>
+                {item.details && item.website && (
+                  <Link className="text-link" href={item.details}>View details <Arrow /></Link>
+                )}
               </article>
             ))}
           </div>

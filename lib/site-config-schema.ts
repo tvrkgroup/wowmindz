@@ -2,6 +2,7 @@ export type ManagedPageKey =
   | "home"
   | "about"
   | "academics"
+  | "whyUs"
   | "admissions"
   | "campus"
   | "activities"
@@ -115,6 +116,7 @@ export const ALL_MANAGED_PAGES: ManagedPageKey[] = [
   "home",
   "about",
   "academics",
+  "whyUs",
   "admissions",
   "campus",
   "activities",
@@ -142,8 +144,8 @@ export const defaultSiteConfig: SiteConfig = {
   contactPhone: "+91 999 102 3333",
   contactEmail: "wowmindz@gmail.com",
   address: "",
-  visiblePages: ["home", "about", "academics", "blog", "contact"],
-  menuPages: ["home", "academics", "blog", "about", "contact"],
+  visiblePages: ["home", "about", "academics", "whyUs", "blog", "contact"],
+  menuPages: ["home", "academics", "whyUs", "about", "contact"],
   hiddenPages: [
     "admissions",
     "activities",

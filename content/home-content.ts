@@ -24,8 +24,3 @@ export const capabilities = [
     anchor: "automation",
   },
 ];
-
-export const clientWork = [
-  { title: "Prathipa", domain: "prathipa.com", type: "Brand website" },
-  { title: "KTVR", domain: "ktvr.in", type: "Web development" },
-];

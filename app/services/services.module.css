@@ -242,6 +242,7 @@
   padding-block: clamp(60px, 7vw, 100px);
   scroll-margin-top: 16px;
 }
+.serviceSection + .serviceSection { border-top: 1px solid var(--line); }
 .serviceSection:target .sectionHeading .kicker {
   text-shadow: 0 0 22px rgb(var(--brand-400-rgb) / 0.22);
 }
@@ -470,49 +471,19 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.workList {
-  border-top: 1px solid var(--line);
-}
-.workRow {
+.workGrid {
   display: grid;
-  grid-template-columns: 40px 1fr auto;
-  gap: 24px;
-  align-items: center;
-  padding: 28px 12px;
-  border-bottom: 1px solid var(--line);
-  transition: background 200ms;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(36px, 4vw, 60px) var(--space-grid);
+  margin-bottom: 42px;
 }
-.workRow:hover {
-  background: rgb(var(--brand-600-rgb) / 0.04);
+.project h3 { margin: 20px 0 10px; font-size: clamp(1.2rem, 1.55vw, 1.45rem); }
+.project p { color: var(--muted); font-size: 0.94rem; line-height: 1.75; }
+@media (max-width: 1100px) {
+  .workGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.workNumber {
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-.workName h3 {
-  font-size: 1.25rem;
-  margin-bottom: 6px;
-}
-.workName p {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.workActions {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-.workActions a {
-  display: inline-flex;
-  align-items: center;
-  gap: 18px;
-  min-height: 44px;
-  color: var(--brand-700);
-  font-size: 0.85rem;
-}
-.workActions .detailLink {
-  color: var(--muted);
-  font-size: 0.75rem;
+@media (max-width: 670px) {
+  .workGrid { grid-template-columns: minmax(0, 1fr); }
 }
 .roadmap {
   display: grid;
@@ -646,11 +617,6 @@
   .sectionIntro {
     align-items: flex-start;
   }
-  .workActions {
-    gap: 12px;
-    flex-direction: column;
-    align-items: flex-end;
-  }
   .closing {
     flex-direction: column;
     align-items: flex-start;
@@ -703,20 +669,6 @@
   }
   .productTop {
     margin-bottom: 28px;
-  }
-  .workRow {
-    grid-template-columns: 24px 1fr;
-    gap: 12px;
-    padding: 22px 0;
-  }
-  .workActions {
-    grid-column: 2;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .workActions a {
-    font-size: 0.8rem;
   }
   .roadmap {
     grid-template-columns: 1fr;

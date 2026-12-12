@@ -34,6 +34,7 @@ export const TEMPLATE_PAGE_REGISTRY: Record<ManagedPageKey, TemplatePageDef> = {
     showInFooterQuickLinks: false,
   },
   news: { key: "news", href: "/news", label: "News", showInPrimaryNav: true, showInFooterQuickLinks: true },
+  whyUs: { key: "whyUs", href: "/why-us", label: "Why Us", showInPrimaryNav: true, showInFooterQuickLinks: false },
   contact: {
     key: "contact",
     href: "/contact",
@@ -94,7 +95,7 @@ export const TEMPLATE_PAGE_REGISTRY: Record<ManagedPageKey, TemplatePageDef> = {
     showInPrimaryNav: false,
     showInFooterQuickLinks: false,
   },
-  blog: { key: "blog", href: "/blog", label: "Blog", showInPrimaryNav: true, showInFooterQuickLinks: false },
+  blog: { key: "blog", href: "/blog", label: "Blog", showInPrimaryNav: false, showInFooterQuickLinks: false },
 };
 
 export function isPageVisibleInTemplate(config: SiteConfig, page: ManagedPageKey) {

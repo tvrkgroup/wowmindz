@@ -1,4 +1,4 @@
-.section, .work, .end {
+.section, .end {
   padding-block: var(--space-section);
 }
 .heading, .actions, .icons {
@@ -36,15 +36,14 @@
 .tile:is(:hover, :focus-visible)::before { opacity: 1; }
 .icons svg:first-child { transition: transform 450ms var(--ease-out); }
 .tile:is(:hover, :focus-visible) .icons svg:first-child { transform: translateY(-3px) rotate(-5deg); }
-.tile:is(:hover, :focus-visible) .icons svg:last-child,
-.workLink:is(:hover, :focus-visible) svg { transform: translate(3px, -3px); color: var(--brand-700); }
+.tile:is(:hover, :focus-visible) .icons svg:last-child { transform: translate(3px, -3px); color: var(--brand-700); }
 .icons {
   color: var(--brand-700);
   margin-bottom: clamp(35px, 4.3vw, 66px);
 }
 .icons svg:nth-child(2) { color: #a7b7c9; }
 .tile h3 { max-width: 10ch; margin-bottom: 14px; font-weight: 600; }
-.tile p, .workLink span {
+.tile p {
   color: var(--muted);
   font-size: 0.92rem;
   line-height: 1.75;
@@ -54,24 +53,6 @@ a.tile:hover, a.tile:focus-visible {
   background-color: rgb(var(--brand-600-rgb) / 0.10);
   transform: translateY(-5px);
 }
-.work {
-  display: grid;
-  grid-template-columns: 0.8fr 1.2fr;
-  gap: 36px;
-}
-.work h2 { margin-bottom: 20px; }
-.workLink {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 16px;
-  padding-block: 26px;
-  border-top: 1px solid var(--line);
-}
-.workLink:last-child { border-bottom: 1px solid var(--line); }
-.workLink svg { color: var(--brand-700); }
-.workLink h3 { transition: color 240ms; }
-.workLink:hover h3 { color: var(--brand-700); }
 .invitation {
   isolation: isolate;
   overflow: hidden;
@@ -110,18 +91,12 @@ a.tile:hover, a.tile:focus-visible {
 }
 @media (max-width: 1000px) {
   .tiles { grid-template-columns: repeat(2, 1fr); }
-  .work { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   .heading { align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
   .tiles { grid-template-columns: 1fr; }
   .tile h3 { max-width: none; margin-bottom: 9px; }
   .icons { margin-bottom: 25px; }
-  .work { gap: 22px; }
-  .work h2 { margin-bottom: 8px; }
-  .workLink { padding-block: 19px; grid-template-columns: 1fr auto; gap: 6px; }
-  .workLink span { grid-column: 1; }
-  .workLink svg { grid-area: 1 / 2 / 3; }
   .invitation { padding: 30px 22px clamp(210px, 54vw, 335px); }
   .invitation h2 { font-size: clamp(2rem, 9vw, 3.3rem); }
   .landscape {

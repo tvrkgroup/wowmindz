@@ -188,6 +188,14 @@ function sanitizeConfig(input: Partial<SiteConfig>): SiteConfig {
     ALL_MANAGED_PAGES.includes(page as ManagedPageKey)
   );
 
+  // Upgrade older saved menus once, without unpublishing bookmarked blog posts.
+  if (!input.visiblePages?.includes("whyUs") && !hiddenPages.includes("whyUs")) {
+    if (visiblePages.length && !visiblePages.includes("whyUs")) visiblePages.push("whyUs");
+    const blogIndex = menuPages.indexOf("blog");
+    if (blogIndex !== -1) menuPages[blogIndex] = "whyUs";
+    else if (menuPages.length && !menuPages.includes("whyUs")) menuPages.push("whyUs");
+  }
+
   const hasEventsInput = Array.isArray(input.events);
   const eventsInput = (hasEventsInput ? input.events : defaultSiteConfig.events) ?? [];
   const events = eventsInput
