@@ -29,6 +29,12 @@ export interface TemplateSiteIdentity {
   logo: string;
 }
 
+export function brandLogo(path: string) {
+  return !path || path === "/logo.png" || path === "/assets/branding/logo.png"
+    ? "/assets/branding/logo.svg"
+    : path;
+}
+
 export function getTemplateSiteIdentity(config: SiteConfig): TemplateSiteIdentity {
   return {
     siteName: config.schoolName,
@@ -37,7 +43,7 @@ export function getTemplateSiteIdentity(config: SiteConfig): TemplateSiteIdentit
     phone: config.contactPhone,
     email: config.contactEmail,
     address: config.address,
-    logo: config.logoPath || "/logo.png",
+    logo: brandLogo(config.logoPath),
   };
 }
 

@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import Arrow from "@/components/Arrow";
 import Nav from "../../../components/Nav";
 import Footer from "../../../components/Footer";
 import ProjectGallery from "@/components/projects/ProjectGallery";
@@ -25,7 +27,7 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
             <p className="article-date">{project.company}</p>
             {project.website ? (
               <a href={project.website} target="_blank" rel="noreferrer" className="button secondary">
-                Visit Project Site
+                Visit website <Arrow direction="up-right" />
               </a>
             ) : null}
           </div>
@@ -35,6 +37,7 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
             className="article-content"
             dangerouslySetInnerHTML={{ __html: simpleMarkupToHtml(project.content || project.description) }}
           />
+          <Link className="text-link" href="/services#selected-work"><Arrow direction="left" /> All work</Link>
         </div>
       </section>
       <Footer />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import CustomSelect from "@/components/CustomSelect";
+import Arrow from "./Arrow";
 
 export default function InquiryForm() {
   const [type, setType] = useState<"feedback" | "inquiry">("inquiry");
@@ -15,7 +15,7 @@ export default function InquiryForm() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
-    setStatus("Submitting...");
+    setStatus("");
     try {
       const response = await fetch("/api/inquiry", {
         method: "POST",
@@ -33,7 +33,7 @@ export default function InquiryForm() {
       setPhone("");
       setEmail("");
       setMessage("");
-      setStatus("Inquiry submitted successfully. You can view it in Admin Dashboard -> Inquiries.");
+      setStatus("Thank you. Your message has been received.");
     } catch {
       setStatus("Submission failed. Please try again.");
     } finally {
@@ -44,37 +44,32 @@ export default function InquiryForm() {
   return (
     <form className="inquiry-form" onSubmit={onSubmit}>
       <label>
-        Type
-        <CustomSelect
-          value={type}
-          onChange={(next) => setType(next as "feedback" | "inquiry")}
-          ariaLabel="Select inquiry type"
-          options={[
-            { value: "inquiry", label: "Inquiry" },
-            { value: "feedback", label: "Feedback" },
-          ]}
-        />
+        Message type
+        <select value={type} onChange={(event) => setType(event.target.value as "feedback" | "inquiry")}>
+          <option value="inquiry">Project inquiry</option>
+          <option value="feedback">Feedback</option>
+        </select>
       </label>
       <label>
         Name
-        <input value={name} onChange={(event) => setName(event.target.value)} required />
+        <input autoComplete="name" placeholder="Your full name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} required />
       </label>
       <label>
         Phone
-        <input value={phone} onChange={(event) => setPhone(event.target.value)} required />
+        <input type="tel" autoComplete="tel" placeholder="Your phone number" maxLength={30} value={phone} onChange={(event) => setPhone(event.target.value)} required />
       </label>
       <label>
-        Email
-        <input value={email} onChange={(event) => setEmail(event.target.value)} />
+        Email (optional)
+        <input type="email" autoComplete="email" placeholder="you@company.com" maxLength={120} value={email} onChange={(event) => setEmail(event.target.value)} />
       </label>
       <label>
         Message
-        <textarea rows={4} value={message} onChange={(event) => setMessage(event.target.value)} required />
+        <textarea rows={4} placeholder="How can we help?" maxLength={1200} value={message} onChange={(event) => setMessage(event.target.value)} required />
       </label>
       <button type="submit" className="button" disabled={loading}>
-        {loading ? "Submitting..." : "Submit Inquiry"}
+        {loading ? "Sending..." : "Send message"} <Arrow />
       </button>
-      <p className="admin-help">{status}</p>
+      <p role="status">{status}</p>
     </form>
   );
 }

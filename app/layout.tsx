@@ -4,8 +4,6 @@ import "../styles/theme.css";
 import "./globals.css";
 import { getSiteConfig } from "@/lib/site-config";
 import { SiteConfigProvider } from "@/components/SiteConfigProvider";
-import SplashScreen from "@/components/SplashScreen";
-import CursorGlow from "@/components/CursorGlow";
 import SurfaceMotion from "@/components/SurfaceMotion";
 import { getTemplateSiteIdentity } from "@/config/template-config";
 
@@ -86,14 +84,8 @@ async function RootWithConfig({
     <html lang="en">
       <body style={themeVars as CSSProperties}>
         <SiteConfigProvider value={config}>
-          <CursorGlow />
-          <SplashScreen logoPath={config.logoPath || "/logo.png"} />
           <div className="site-shell">
             <SurfaceMotion />
-            <div className="ambient-layer ambient-layer-static" aria-hidden="true" />
-            <div className="ambient-layer ambient-layer-mesh" aria-hidden="true" />
-            <div className="ambient-layer ambient-layer-reactive" aria-hidden="true" />
-            <div className="ambient-layer ambient-layer-grain" aria-hidden="true" />
             {children}
           </div>
         </SiteConfigProvider>

@@ -1,53 +1,49 @@
-import Nav from "../../components/Nav";
-import Footer from "../../components/Footer";
-import PageHero from "../../components/PageHero";
+import Link from "next/link";
+import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import Arrow from "@/components/Arrow";
 import { enforcePageVisibility } from "@/lib/page-visibility";
-import { templatePageHeroes } from "@/content/page-content";
 import { getSiteConfig } from "@/lib/site-config";
-import InfoCardGrid from "@/components/sections/InfoCardGrid";
+import { getTemplateFeatureFlags } from "@/config/template-config";
 
-const aboutCards = [
-  {
-    title: "Who We Are",
-    description:
-      "WowMindz is built as a forward-looking brand that blends technology, business logic, and execution. It is not limited to one service line, but structured to grow into multiple products, ventures, and innovation-driven solutions over time.",
-  },
-  {
-    title: "What We Do",
-    description:
-      "We work on digital products, IT solutions, startup concepts, and scalable system ideas. Our goal is to move beyond basic service work and build meaningful platforms with long-term value.",
-  },
-  {
-    title: "How We Think",
-    description:
-      "We believe strong ideas should not remain ideas. They should be shaped, tested, improved, and turned into working systems. That is where WowMindz stands: involving, solving, and evolving.",
-  },
-  {
-    title: "What We Aim To Build",
-    description:
-      "The long-term direction is to create a brand that can operate across multiple innovation areas, including software, venture ideas, digital tools, and future-facing platforms.",
-  },
+const process = [
+  { title: "Involve.", text: "We start with the people doing the work. We map the steps they take today and where they lose time." },
+  { title: "Solve.", text: "We prototype the most important task first. Trying a real workflow tells us what to change before we build the rest." },
+  { title: "Evolve.", text: "After launch, we use feedback to simplify the product, improve performance and decide what to build next." },
 ];
 
 export default async function AboutPage() {
   await enforcePageVisibility("about");
   const config = await getSiteConfig();
-  const hero = templatePageHeroes.about!;
+  const flags = getTemplateFeatureFlags(config);
   return (
     <div>
       <Nav />
-      <PageHero
-        title={`${hero.title} ${config.schoolNameShort}`}
-        eyebrow={hero.eyebrow}
-        description={hero.description}
-        ctaLabel={hero.ctaLabel}
-        ctaHref={hero.ctaHref}
-      />
-      <section className="section">
-        <div className="container">
-          <InfoCardGrid items={aboutCards} columns={2} />
-        </div>
-      </section>
+      <main>
+        <section className="container studio-intro">
+          <div>
+            <p className="eyebrow">About {config.schoolNameShort}</p>
+            <h1>A studio for digital products.</h1>
+            <p>{config.schoolName} is a remote-first technology studio based in Coimbatore, India.
+              We build websites and apps for businesses and develop our own management platform, LexaMent.</p>
+            {flags.enableAcademicsPage && <Link href="/services" className="button">Explore Services <Arrow /></Link>}
+          </div>
+        </section>
+        <section className="container section">
+          <p className="eyebrow">Our approach</p>
+          <h2>How we work</h2>
+          <div className="grid grid-3 process">
+            {process.map((step, i) => (
+              <article key={step.title} className="card info-card">
+                <span>0{i + 1}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </article>
+            ))}
+          </div>
+          <Link href="/workplace-policy" className="text-link">Our remote workplace policy <Arrow /></Link>
+        </section>
+      </main>
       <Footer />
     </div>
   );

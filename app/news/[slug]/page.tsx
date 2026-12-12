@@ -1,4 +1,5 @@
 import Nav from "../../../components/Nav";
+import { articleImage } from "@/lib/article-image";
 import Footer from "../../../components/Footer";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
@@ -20,7 +21,7 @@ export default async function NewsDetailPage({ params }: { params: { slug: strin
           <p className="eyebrow">{post.category}</p>
           <h1>{post.title}</h1>
           <p className="article-date">{post.date}</p>
-          <img className="article-hero-image" src={post.image || "/images/ai-campus-1.svg"} alt={post.title} />
+          <img className="article-hero-image" src={articleImage(post.image)} alt="" />
           <p className="article-summary">{post.summary}</p>
           <article
             className="article-content"

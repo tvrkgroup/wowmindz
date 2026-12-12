@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSiteConfig } from "@/components/SiteConfigProvider";
 import { getPrimaryNavigation } from "@/config/page-registry";
-import ProductNavigation from "@/components/ProductNavigation";
+import { brandLogo } from "@/config/template-config";
+import Arrow from "./Arrow";
 
 function formatPhoneForHref(phone: string) {
   return phone.replace(/[^\d+]/g, "");
@@ -46,6 +47,7 @@ export default function Nav() {
   const pathname = usePathname();
   const config = useSiteConfig();
   const safeLinks = getPrimaryNavigation(config);
+  const contact = safeLinks.find((link) => link.key === "contact");
   const nameLines = config.schoolNameShort
     ? splitHeaderName(config.schoolNameShort)
     : safeFallback;
@@ -69,7 +71,7 @@ export default function Nav() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
       if (event.key !== "Tab") return;
-      const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), summary") || []).filter((item) => item.getClientRects().length > 0);
+      const items = panelRef.current?.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)");
       if (!items?.length) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -115,7 +117,7 @@ export default function Nav() {
       <aside ref={panelRef} className="mobile-menu-panel" role="dialog" aria-modal="true" aria-label="Mobile navigation">
         <div className="mobile-menu-head">
           <div className="mobile-menu-brand">
-            <img className="logo-image" src={config.logoPath || "/logo.png"} alt={`${config.schoolName} logo`} />
+            <img className="logo-image" src={brandLogo(config.logoPath)} alt="" />
             <div className="logo-text">
               <strong>{nameLines.lineOne}</strong>
               <span>{nameLines.lineTwo}</span>
@@ -127,14 +129,13 @@ export default function Nav() {
           </button>
         </div>
         <nav className="mobile-menu-links" aria-label="Mobile links">
-          <ProductNavigation onNavigate={() => setOpen(false)} />
-          {safeLinks.map((link) => (
+          {safeLinks.map((link, index) => (
             <Link
               key={link.key}
               href={link.href}
               aria-current={isActiveRoute(pathname, link.href) ? "page" : undefined}
               className={isActiveRoute(pathname, link.href) ? "is-active" : ""}
-              style={{ ["--item-index" as string]: String(safeLinks.findIndex((item) => item.key === link.key)) }}
+              style={{ ["--item-index" as string]: String(index) }}
               onClick={() => setOpen(false)}
             >
               {link.label}
@@ -142,7 +143,7 @@ export default function Nav() {
           ))}
         </nav>
         <div className="mobile-menu-meta">
-          <p>Involve. Solve. Evolve.</p>
+          <p>{config.tagline}</p>
           <a href={`tel:${formatPhoneForHref(config.contactPhone)}`}>{config.contactPhone}</a>
         </div>
       </aside>
@@ -151,18 +152,17 @@ export default function Nav() {
 
   return (
     <>
-      <header className="nav-shell">
+      <header className="nav-shell" id="top">
         <div className="container nav-bar">
           <Link href="/" className="logo">
-            <img className="logo-image" src={config.logoPath || "/logo.png"} alt={`${config.schoolName} logo`} />
+            <img className="logo-image" src={brandLogo(config.logoPath)} alt="" />
             <span className="logo-text">
               <strong>{nameLines.lineOne}</strong>
               <span>{nameLines.lineTwo}</span>
             </span>
           </Link>
           <nav className="nav-links" aria-label="Main navigation">
-            <ProductNavigation />
-            {safeLinks.map((link) => (
+            {safeLinks.filter((link) => link.key !== "contact").map((link) => (
               <Link
                 key={link.key}
                 href={link.href}
@@ -174,9 +174,12 @@ export default function Nav() {
             ))}
           </nav>
           <div className="nav-actions">
-            <Link href="/contact" className="button nav-contact-button">
-              Contact Us
-            </Link>
+            {contact && (
+              <Link href={contact.href} className="button secondary nav-contact-button"
+                aria-current={pathname === contact.href ? "page" : undefined}>
+                Contact Us <Arrow direction="up-right" />
+              </Link>
+            )}
           </div>
           <button
             className={`nav-toggle ${open ? "is-open" : ""}`}

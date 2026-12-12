@@ -1,7 +1,7 @@
-"use client";
-
 import Link from "next/link";
 import type { SitePost } from "@/lib/site-config-schema";
+import { articleImage } from "@/lib/article-image";
+import Arrow from "./Arrow";
 
 export default function ArticleCarousel({
   posts,
@@ -10,34 +10,24 @@ export default function ArticleCarousel({
   posts: SitePost[];
   basePath: "/news" | "/blog";
 }) {
-  const formatDate = (value: string) => {
-    const parsed = Date.parse(value);
-    if (Number.isNaN(parsed)) return value;
-    return new Date(parsed).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
+  if (!posts.length) return <p>There are no published posts yet.</p>;
 
   return (
-    <div className="article-carousel-wrap">
-      <div className="article-carousel article-preview-grid">
-        {posts.map((post) => (
-          <Link className="article-card article-preview-card" key={post.id} href={`${basePath}/${post.slug}`}>
-            <h3>{post.title}</h3>
-            <img src={post.image || "/images/ai-campus-1.svg"} alt={post.title} />
-            <div className="article-meta-row">
-              <div>
-                <p className="article-date">{formatDate(post.date)}</p>
-                <p className="article-category">{post.category}</p>
-              </div>
-              <span className="button secondary article-read-btn">View Details</span>
-            </div>
+    <div className="article-preview-grid">
+      {posts.map((post) => (
+        <Link className="article-preview-card" key={post.id} href={`${basePath}/${post.slug}`}>
+          <img src={articleImage(post.image)} alt="" />
+          <div>
+            <p className="article-category">{post.category}</p>
+            <h2>{post.title}</h2>
             <p>{post.summary}</p>
-          </Link>
-        ))}
-      </div>
+            <div className="article-meta-row">
+              <span className="article-date">{post.date}</span>
+              <span className="text-link">Read article <Arrow /></span>
+            </div>
+          </div>
+        </Link>
+      ))}
     </div>
   );
 }

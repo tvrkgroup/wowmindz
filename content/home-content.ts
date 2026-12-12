@@ -1,91 +1,32 @@
-export interface TemplateCardItem {
-  title: string;
-  detail: string;
-}
-
-export interface TemplateBenefitItem {
-  title: string;
-  points: string[];
-}
-
-export const homeHeroContent = {
-  eyebrow: "Technology Studio",
-  subline:
-    "We build digital products, scalable systems, and future-facing ideas across technology, business, and innovation.",
-  vision:
-    "To create a modern technology company that turns bold ideas into real products, scalable systems, and meaningful impact.",
-  mission:
-    "WowMindz exists to involve ideas, solve real problems, and evolve them into products, platforms, and ventures that create long-term value.",
-  badges: [
-    "App Development",
-    "Website Development",
-    "Social Media Marketing",
-    "Product Thinking & Automation",
-  ],
-};
-
-export const homeSpecialFeatures: TemplateCardItem[] = [
+export const capabilities = [
   {
-    title: "App & Platform Development",
-    detail: "From product MVPs to operational platforms, we build applications structured for usability, speed, and scale.",
+    title: "Website development",
+    description: "Brand sites, portfolios and storefronts built for fast loading and easy navigation.",
+    icon: "M3 5h18v14H3z M3 9h18 M6 7h.2 M9 7h.2 M12 7h.2 M10 12l-2 2 2 2 M14 12l2 2-2 2",
+    anchor: "websites",
   },
   {
-    title: "Website Systems That Convert",
-    detail: "Web experiences designed to communicate clearly, build trust, and support measurable business outcomes.",
+    title: "App development",
+    description: "Apps for customers and internal teams, from the first prototype to the production release.",
+    icon: "M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Z M10 5h4 M11 19h2",
+    anchor: "apps",
   },
   {
-    title: "Marketing with Execution Depth",
-    detail: "Social media and digital campaigns shaped with positioning, content clarity, and system-led consistency.",
+    title: "Social media marketing",
+    description: "Campaign planning, brand messaging and content tailored to the people you want to reach.",
+    icon: "M3 10v5h5l11 4V5L8 10H3Z M8 10v5 M6 15l1 6h4l-2-5 M21 10q2 2 0 4",
+    anchor: "marketing",
   },
   {
-    title: "Automation for Real Problems",
-    detail: "We simplify repeated workflows, decision loops, and delivery bottlenecks through product thinking and automation.",
+    title: "Workflow automation",
+    description: "Connected tools that handle recurring tasks, handoffs and reporting for your team.",
+    icon: "M2 3h7v7H2z M15 14h7v7h-7z M13 6h5v4m-3-2 3 3 3-3 M11 18H6v-4m-3 2 3-3 3 3",
+    anchor: "automation",
   },
 ];
 
-export const homeKeyBenefits: TemplateBenefitItem[] = [
-  {
-    title: "Modern Product-First Approach",
-    points: ["Build with product clarity and long-term direction."],
-  },
-  {
-    title: "Clean Execution",
-    points: ["Structured delivery with scalable architecture."],
-  },
-  {
-    title: "Innovation-Led Mindset",
-    points: ["Shape, test, and evolve ideas into working outcomes."],
-  },
-  {
-    title: "Multi-Domain Growth Potential",
-    points: ["Designed to grow across software, ventures, and new platforms."],
-  },
+export const featuredWork = [
+  { title: "Prathipa", domain: "prathipa.com", type: "Brand website" },
+  { title: "KTVR", domain: "ktvr.in", type: "Web development" },
+  { title: "LexaMent", domain: "lms.wowmindz.com", type: "Modular management platform" },
 ];
-
-export const homeAcademicExams = {
-  title: "What We Build",
-  olympiad: [
-    "Digital products and web platforms",
-    "Operational tools and internal systems",
-    "Scalable MVPs and prototype accelerators",
-  ],
-  national: [
-    "Automation and workflow systems",
-    "Business-ready IT solution stacks",
-    "Product strategy and execution support",
-  ],
-  other: [
-    "Startup concept validation",
-    "Innovation experiments and pilots",
-    "Cross-domain product initiatives",
-  ],
-};
-
-export const homeStudentLife = {
-  title: "Knowledge Streams",
-  subtitle:
-    "The blog extends the WowMindz thinking style into practical, system-led writing.",
-  sports: ["Tech insights", "Architecture notes", "Practical implementation patterns"],
-  activities: ["Business observations", "Execution lessons", "Product and startup systems"],
-  feeIncludes: ["Automation playbooks", "Product strategy notes", "Digital growth thinking"],
-};

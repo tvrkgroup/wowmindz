@@ -11,7 +11,7 @@
 }
 .hero {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: 1.28fr 1fr;
   align-items: center;
   gap: 48px;
   padding-block: clamp(56px, 7vw, 108px);
@@ -25,7 +25,7 @@
   margin-bottom: 24px;
 }
 .hero h1 {
-  font-size: clamp(2.5rem, 4.7vw, 4.3rem);
+  font-size: clamp(2.5rem, 5.2vw, 5rem);
   line-height: 1.09;
   letter-spacing: -0.055em;
 }
@@ -60,6 +60,8 @@
   position: relative;
   aspect-ratio: 1;
   isolation: isolate;
+  width: min(100%, 480px);
+  justify-self: center;
   background: radial-gradient(
     ellipse,
     rgb(var(--brand-600-rgb) / 0.12),
@@ -203,14 +205,17 @@
 .index {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-block: 1px solid var(--line);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
 }
 .index a {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 24px 20px;
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   font-weight: 600;
   transition:
     background-color 240ms ease,
@@ -265,8 +270,8 @@
 }
 .sectionHeading .kicker {
   margin: 0;
-  font-size: clamp(1rem, 1.6vw, 1.3rem);
-  letter-spacing: 0.06em;
+  font-size: clamp(0.9rem, 1.25vw, 1.1rem);
+  letter-spacing: 0.09em;
   line-height: 1.5;
 }
 .status,
@@ -293,7 +298,7 @@
   color: var(--muted);
 }
 .services h2 {
-  font-size: clamp(1.85rem, 3.1vw, 2.8rem);
+  font-size: clamp(2.15rem, 3.75vw, 3.5rem);
   line-height: 1.18;
   letter-spacing: -0.04em;
 }
@@ -359,6 +364,8 @@
 }
 .product {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   padding: clamp(28px, 3.4vw, 48px);
   border: 1px solid var(--line);
@@ -446,6 +453,7 @@
   max-width: 44ch;
 }
 .productLink {
+  margin-top: auto;
   border-top: 1px solid var(--line);
   padding-top: 22px;
   display: flex;
@@ -518,7 +526,40 @@
   background: rgb(var(--surface-rgb) / 0.3);
 }
 .platformIntro {
-  padding-block: 28px;
+  padding-bottom: 30px;
+}
+.moreServices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 58px;
+}
+.moreServices article {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(22px, 2.5vw, 36px);
+}
+.moreServices article:target {
+  border-color: var(--brand-400);
+  box-shadow: 0 0 48px rgb(var(--brand-600-rgb) / 0.13);
+}
+.moreServices a { margin-top: auto; }
+.platformIntro .sectionHeading {
+  margin: 64px 0 14px;
+  padding-top: 36px;
+  border-top: 1px solid var(--line);
+}
+.platformIntro .description { margin: 12px 0; }
+.services aside.platformIntro {
+  padding: 38px;
+  margin-top: 30px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, #050e1efc, #050e1ed9 55%, transparent), url("/images/layers.webp") right center / cover;
+}
+.services aside.platformIntro p {
+  max-width: 56ch;
+  color: #ccd8e9;
 }
 .platformIntro h3 {
   font-size: clamp(1.4rem, 2.8vw, 2rem);
@@ -601,6 +642,7 @@
   }
 }
 @media (max-width: 1000px) {
+  .moreServices { grid-template-columns: 1fr; }
   .hero {
     gap: 24px;
   }
@@ -617,7 +659,7 @@
     align-items: flex-start;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 800px) {
   .hero {
     grid-template-columns: 1fr;
     padding-block: 48px 36px;
@@ -637,7 +679,7 @@
     grid-template-columns: 1fr;
   }
   .index a {
-    padding: 18px 4px;
+    padding: 18px;
   }
   .index a + a {
     border-left: 0;
@@ -656,7 +698,9 @@
   }
   .sectionHeading {
     align-items: flex-start;
+    flex-wrap: wrap;
   }
+  .services aside.platformIntro { padding: 24px; background: var(--panel); }
   .sectionHeading .kicker {
     max-width: 26ch;
   }

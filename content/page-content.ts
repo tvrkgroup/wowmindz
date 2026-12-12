@@ -51,10 +51,10 @@ export const templatePageHeroes: Partial<Record<ManagedPageKey, PageHeroContent>
     description: "This section is currently disabled for this template instance.",
   },
   blog: {
-    title: "Blog",
-    eyebrow: "Insights",
+    title: "Studio notes",
+    eyebrow: "WowMindz blog",
     description:
-      "Practical writing on app development, websites, automation, digital strategy, and product-led execution.",
+      "Ideas and lessons from building websites, apps and tools for everyday work.",
   },
   news: {
     title: "News",

@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import Arrow from "../Arrow";
+import { isTemplateImage } from "@/lib/article-image";
 
 export default function ProjectGallery({ images, title }: { images: string[]; title: string }) {
-  const slides = useMemo(() => (images.filter(Boolean).length ? images.filter(Boolean) : ["/images/ai-campus-1.svg"]), [images]);
+  const slides = images.filter((image) => image && !isTemplateImage(image));
   const [active, setActive] = useState(0);
 
+  if (!slides.length) return null;
   if (slides.length === 1) {
     return <img className="projects-slider-image" src={slides[0]} alt={title} />;
   }
@@ -17,11 +20,11 @@ export default function ProjectGallery({ images, title }: { images: string[]; ti
     <div className="projects-gallery-wrap">
       <div className="projects-slider">
         <button type="button" className="carousel-arrow" onClick={prev} aria-label="Previous image">
-          ‹
+          <Arrow direction="left" />
         </button>
         <img className="projects-slider-image" src={slides[active]} alt={`${title} preview ${active + 1}`} />
         <button type="button" className="carousel-arrow" onClick={next} aria-label="Next image">
-          ›
+          <Arrow />
         </button>
       </div>
       <div className="projects-slider-dots">
