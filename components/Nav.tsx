@@ -152,7 +152,7 @@ export default function Nav() {
 
   return (
     <>
-      <header className="nav-shell" id="top">
+      <header className="nav-shell">
         <div className="container nav-bar">
           <Link href="/" className="logo">
             <img className="logo-image" src={brandLogo(config.logoPath)} alt="" />

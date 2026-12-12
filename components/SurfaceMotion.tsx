@@ -66,7 +66,7 @@ export default function SurfaceMotion() {
         return;
       }
       const target = document.getElementById(id);
-      if (!target) return;
+      if (!target || id === "top") return;
       // Keep native anchor navigation, history, and smooth scrolling intact.
       const heading = target.querySelector<HTMLElement>("h2, h3") || target;
       currentAnimation?.cancel();

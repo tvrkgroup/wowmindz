@@ -45,7 +45,8 @@ function connect(svg: SVGSVGElement) {
     const inset = Math.max(9, margin - Math.min(32, margin * 0.55));
     const footerY = footer.getBoundingClientRect().top - top;
     const origin = source?.getBoundingClientRect();
-    const breaks = sections.map((section) => section.getBoundingClientRect().top - top + 20);
+    // After the hero, adjacent sections share equal padding on either side.
+    const breaks = sections.map((section, i) => section.getBoundingClientRect().top - top + (i ? 0 : 20));
     const startY = origin ? origin.bottom - top + 5 : (breaks[0] ?? 176) - 36;
     const startX = origin ? origin.left + origin.width / 2 : width - inset;
     const maxScroll = Math.max(1, shell.offsetHeight - window.innerHeight);

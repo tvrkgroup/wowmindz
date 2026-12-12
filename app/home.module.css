@@ -1,5 +1,8 @@
-.section, .end {
-  padding-block: var(--space-section);
+.section { padding-block: var(--space-section) var(--space-section-tight); }
+.section + .section, .end { padding-top: var(--space-section-tight); }
+.end { padding-bottom: var(--space-section); }
+@media (prefers-reduced-motion: reduce) {
+  .section + .section, .end { border-top: 1px solid var(--line); }
 }
 .heading, .actions, .icons {
   display: flex;
@@ -7,8 +10,8 @@
   justify-content: space-between;
   gap: 22px;
 }
-.heading { align-items: end; margin-bottom: 36px; }
-.heading a { white-space: nowrap; }
+.heading { align-items: flex-end; margin-bottom: clamp(24px, 3vw, 36px); }
+.heading a { white-space: nowrap; margin-bottom: clamp(0px, 1.75vw - 22px, 8px); }
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -39,7 +42,7 @@
 .tile:is(:hover, :focus-visible) .icons svg:last-child { transform: translate(3px, -3px); color: var(--brand-700); }
 .icons {
   color: var(--brand-700);
-  margin-bottom: clamp(35px, 4.3vw, 66px);
+  margin-bottom: clamp(26px, 3.2vw, 48px);
 }
 .icons svg:nth-child(2) { color: #a7b7c9; }
 .tile h3 { max-width: 10ch; margin-bottom: 14px; font-weight: 600; }
@@ -66,8 +69,8 @@ a.tile:hover, a.tile:focus-visible {
   position: absolute;
   z-index: -1;
   inset: -32px 0;
-  background: linear-gradient(90deg, #020a18, #020a18b8 44%, transparent 76%),
-    url("/images/studio.webp") 65% center / cover no-repeat;
+  background: linear-gradient(90deg, #020a18, #020a18db 38%, transparent 72%),
+    url("/images/studio.webp") right center / cover no-repeat;
 }
 .invitation h2 {
   max-width: 12ch;
@@ -89,22 +92,60 @@ a.tile:hover, a.tile:focus-visible {
     }
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .tiles { grid-template-columns: repeat(2, 1fr); }
+  .tile h3 { max-width: none; }
+  .invitation { padding: clamp(32px, 5vw, 58px); }
+  .invitation h2 { font-size: clamp(2.3rem, 5vw, 3.4rem); }
+  .actions { gap: 16px; }
+  .actions a { font-size: 0.88rem; }
+  .actions a:first-child { padding-inline: 18px; gap: 10px; }
+  .landscape {
+    background-image: linear-gradient(90deg, #020a18, #020a18cf 42%, transparent 75%),
+      url("/images/studio.webp");
+    background-position: center, 30% center;
+  }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .actions { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .landscape { background-position: center, 45% center; }
 }
 @media (max-width: 700px) {
-  .heading { align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
-  .tiles { grid-template-columns: 1fr; }
-  .tile h3 { max-width: none; margin-bottom: 9px; }
-  .icons { margin-bottom: 25px; }
+  .heading { gap: 12px; }
+  .heading h2 { font-size: clamp(1.55rem, 7.6vw, 2.15rem); }
+  .heading a { gap: 5px; font-size: 0.8rem; margin-bottom: -6px; }
+  .heading a svg { width: 16px; }
+  .tile h3 { margin-bottom: 9px; }
+  .icons { margin-bottom: 22px; }
   .invitation { padding: 30px 22px clamp(210px, 54vw, 335px); }
   .invitation h2 { font-size: clamp(2rem, 9vw, 3.3rem); }
   .landscape {
     background: linear-gradient(#020a18, #020a18 50%, transparent 76%),
-      url("/images/studio.webp") 82% bottom / auto 50% no-repeat;
+      url("/images/studio.webp") 82% bottom / max(100%, 510px) auto no-repeat;
     background-color: #020a18;
   }
   .actions { gap: 12px; }
   .actions a { font-size: 0.87rem; }
   .actions a:first-child { padding-inline: 16px; gap: 10px; }
+}
+@media (max-width: 655px) {
+  .tiles { grid-template-columns: 1fr; }
+  .tile {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+  }
+  .tile h3 { margin: 0; padding-right: 20px; }
+  .tile p { grid-column: 1 / -1; }
+  .icons { margin: 0; }
+  .icons svg:first-child { width: 28px; height: 28px; }
+  .icons svg:nth-child(2) { position: absolute; right: 18px; }
+}
+@media (max-width: 365px) {
+  .heading { gap: 8px; }
+  .heading a { font-size: 0.75rem; margin-bottom: -8px; }
+  .tile { padding: 18px 16px; gap: 10px; }
+  .tile h3 { font-size: 1rem; }
 }

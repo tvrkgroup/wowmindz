@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 
 const principles = [
   {
-    title: "Remote-first by default",
+    title: "Remote by default",
     description:
       "Our work is designed to be completed remotely. We prioritize clear ownership, dependable communication and outcomes over a fixed office routine.",
   },
   {
-    title: "Connected collaboration",
+    title: "Collaboration",
     description:
       "We keep teams aligned through intentional planning, documented decisions and regular check-ins that make distributed work practical and focused.",
   },
@@ -43,12 +43,12 @@ export default async function WorkplacePolicyPage() {
         ctaHref="/contact"
       />
 
-      <main>
+      <main className="workplace">
         <section className="section section-pattern">
           <div className="container grid grid-3">
-            {principles.map((principle) => (
+            {principles.map((principle, index) => (
               <article className="card info-card" key={principle.title}>
-                <p className="eyebrow">Workplace principle</p>
+                <p className="eyebrow">Principle 0{index + 1}</p>
                 <h2>{principle.title}</h2>
                 <p>{principle.description}</p>
               </article>
@@ -74,15 +74,14 @@ export default async function WorkplacePolicyPage() {
               <p>
                 Our remote-first approach relies on shared goals, documented context and direct communication. We value thoughtful problem solving, accountability and respectful collaboration across every project.
               </p>
-              <div className="divider" />
               <p>
                 Questions about this policy or working with WowMindz? Reach us at{" "}
-                <a href={`mailto:${config.contactEmail}`}>{config.contactEmail}</a>.
+                <a className="workplace-email" href={`mailto:${config.contactEmail}`}>{config.contactEmail}</a>.
               </p>
-              <Link className="button secondary" href="/services">
-                Explore our services
-              </Link>
             </article>
+          </div>
+          <div className="container">
+            <Link className="button secondary" href="/services">Explore our services</Link>
           </div>
         </section>
       </main>

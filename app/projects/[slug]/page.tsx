@@ -21,17 +21,19 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
   return (
     <div>
       <Nav />
-      <section className="section article-detail">
-        <div className="container article-detail-wrap project-detail-wrap">
-          <p className="eyebrow">{pending ? "In development" : project.category}</p>
-          <h1>{pending?.title ?? project.title}</h1>
-          <div className="projects-detail-head">
-            <p className="article-date">{pending?.type ?? project.company}</p>
-            {project.website && !pending ? (
-              <a href={project.website} target="_blank" rel="noreferrer" className="button secondary">
-                Visit website <Arrow direction="up-right" />
-              </a>
-            ) : null}
+      <main className="section article-detail">
+        <div className={pending ? "container project-pending" : "container article-detail-wrap project-detail-wrap"}>
+          <div className="project-heading">
+            <p className="eyebrow">{pending ? "In development" : project.category}</p>
+            <h1>{pending?.title ?? project.title}</h1>
+            <div className="projects-detail-head">
+              <p className="article-date">{pending?.type ?? project.company}</p>
+              {project.website && !pending ? (
+                <a href={project.website} target="_blank" rel="noreferrer" className="button secondary">
+                  Visit website <Arrow direction="up-right" />
+                </a>
+              ) : null}
+            </div>
           </div>
           <p className="article-summary">{pending?.summary || project.summary || project.description}</p>
           {!pending && (
@@ -45,7 +47,7 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
           )}
           <Link className="text-link" href="/services#selected-work"><Arrow direction="left" /> All work</Link>
         </div>
-      </section>
+      </main>
       <Footer />
     </div>
   );

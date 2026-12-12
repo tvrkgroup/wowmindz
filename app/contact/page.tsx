@@ -13,10 +13,12 @@ export default async function ContactPage() {
     <div>
       <Nav />
       <main className="container contact-layout">
-        <section>
-          <p className="eyebrow">Contact us</p>
-          <h1>Let&apos;s talk.</h1>
-          <p>Planning a website, building an app or looking to automate a workflow? Tell us what you have in mind.</p>
+        <section className="contact-info">
+          <div className="contact-intro">
+            <p className="eyebrow">Contact us</p>
+            <h1>Let&apos;s talk.</h1>
+            <p>Planning a website, building an app or looking to automate a workflow? Tell us what you have in mind.</p>
+          </div>
           <div className="contact-methods">
             <a href={`mailto:${config.contactEmail}`}>{config.contactEmail} <Arrow direction="up-right" /></a>
             <a href={`tel:${config.contactPhone.replace(/[^\d+]/g, "")}`}>{config.contactPhone} <Arrow direction="up-right" /></a>

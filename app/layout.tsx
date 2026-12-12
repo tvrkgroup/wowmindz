@@ -85,7 +85,7 @@ async function RootWithConfig({
     <html lang="en">
       <body style={themeVars as CSSProperties}>
         <SiteConfigProvider value={config}>
-          <div className="site-shell">
+          <div className="site-shell" id="top">
             <SurfaceMotion />
             <SectionFlow />
             {children}

@@ -75,7 +75,7 @@ export default async function ServicesPage() {
           className={`container ${styles.hero}`}
           aria-labelledby="services-title"
         >
-          <div className={styles.heroCopy}>
+          <div>
             <p className="eyebrow">Services &amp; products</p>
             <h1 id="services-title">
               Digital services.
@@ -140,15 +140,11 @@ export default async function ServicesPage() {
           className={`container ${styles.serviceSection}`}
           aria-labelledby="web-title"
         >
-          <div className={styles.sectionHeading}>
-            <p className={styles.kicker}>01 / Website development</p>
-            <span className={styles.status}>Available now</span>
-          </div>
+          <p className={styles.kicker}>01 / Website development</p>
           <div className={styles.webLayout}>
             <div>
               <h2 id="web-title">
-                Your business.
-                <br />A better digital presence.
+                Your business. A better digital presence.
               </h2>
               <p className={styles.description}>
                 A website should make your business easier to understand, trust,
@@ -205,16 +201,15 @@ export default async function ServicesPage() {
             </p>
           </div>
           <WorkShowcase items={[...work.featured, ...work.additional]} list />
-          <p className={styles.productNote}>
-            Have something in mind?{" "}
-            <Link href="/contact">Let&apos;s talk about it.</Link>
-          </p>
+          <div className={styles.moreHeading}>
+            <h3>More services</h3>
+            <Link href="/contact" className="text-link">Get in touch <Arrow /></Link>
+          </div>
           <div className={styles.moreServices}>
             {capabilities.slice(1).map(({ title, description, anchor }) => (
               <article id={anchor} key={anchor} className="card info-card">
-                <h3>{title}</h3>
+                <h4>{title}</h4>
                 <p>{description}</p>
-                <Link href="/contact" className="text-link">Get in touch <Arrow /></Link>
               </article>
             ))}
           </div>

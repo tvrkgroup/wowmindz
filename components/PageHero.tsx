@@ -18,14 +18,18 @@ export default function PageHero({
   return (
     <section className="page-hero">
       <div className="container">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1>{title}</h1>
-        <p>{description}</p>
-        {ctaLabel && ctaHref ? (
-          <Link href={ctaHref} className="button">
-            {ctaLabel}
-          </Link>
-        ) : null}
+        <div>
+          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+          <h1>{title}</h1>
+        </div>
+        <div className="page-hero-detail">
+          <p>{description}</p>
+          {ctaLabel && ctaHref ? (
+            <Link href={ctaHref} className="button">
+              {ctaLabel}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </section>
   );

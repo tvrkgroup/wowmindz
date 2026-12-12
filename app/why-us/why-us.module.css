@@ -61,11 +61,20 @@
   .reasons article[data-entered]::before { animation: rule 840ms var(--ease-out); }
   @keyframes rule { from { transform: scaleX(0); } }
 }
-@media (max-width: 800px) {
+@media (min-width: 701px) and (max-width: 920px) {
+  .hero, .reasons { gap: 32px; }
+  .reasons { grid-template-columns: 0.7fr 1.3fr; }
+  .reasons h2 { font-size: 2rem; }
+  .reasons article p { font-size: 0.94rem; line-height: 1.75; }
+  .reasons article { gap: 14px; }
+}
+@media (max-width: 700px) {
   .hero, .reasons { grid-template-columns: 100%; gap: 36px; }
+  .hero h1 { font-size: clamp(2.2rem, 10.5vw, 3.4rem); }
   .hero { padding-block: 48px; gap: 12px; }
   .layers { width: min(95%, 385px); }
   .reasons > div:first-child { position: static; }
   .reasons article + article { margin-top: 25px; padding-top: 25px; }
   .reasons article p { margin-top: 12px; font-size: 0.94rem; }
+  .outro { gap: 24px; }
 }
