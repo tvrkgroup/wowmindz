@@ -6,9 +6,6 @@
   flex-shrink: 0;
   transition: transform 220ms ease;
 }
-.services a:hover svg {
-  transform: translateX(3px);
-}
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
@@ -138,11 +135,15 @@
     border-color 240ms ease,
     box-shadow 240ms ease;
 }
-.node:hover,
-.node:focus-visible {
-  background-color: rgb(var(--brand-600-rgb) / 0.18);
-  border-color: rgb(var(--brand-400-rgb) / 0.42);
-  box-shadow: 0 8px 24px rgb(var(--brand-600-rgb) / 0.09);
+@media (hover: hover) {
+  .node:hover {
+    background-color: color-mix(in srgb, rgb(var(--surface-rgb)) 80%, var(--brand-600));
+    border-color: var(--brand-400);
+  }
+}
+.node:active {
+  background-color: color-mix(in srgb, rgb(var(--surface-rgb)) 62%, var(--brand-600));
+  transition-duration: 70ms;
 }
 .nodeWeb { top: 14%; left: 2%; }
 .nodeLearn { top: 14%; right: 2%; }
@@ -219,6 +220,7 @@
 }
 .index a {
   display: flex;
+  border-radius: 0;
   align-items: center;
   gap: 16px;
   padding: 24px 20px;
@@ -241,9 +243,16 @@
   margin-left: auto;
   width: 16px;
 }
-.index a:hover,
-.index a:focus-visible {
-  background: rgb(var(--brand-600-rgb) / 0.06);
+.index a:first-child { border-radius: 19px 0 0 19px; }
+.index a:last-child { border-radius: 0 19px 19px 0; }
+.index a:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .index a:hover { background-color: rgb(var(--brand-600-rgb) / 0.12); }
+  .textLink:hover { color: var(--brand-700); }
+}
+.index a:active {
+  background-color: rgb(var(--brand-600-rgb) / 0.24);
+  transition-duration: 70ms;
 }
 .serviceSection {
   padding-block: clamp(60px, 7vw, 100px);
@@ -353,11 +362,17 @@
   border: 1px solid var(--line);
   border-radius: 22px;
   background: linear-gradient(155deg, var(--glass-bg-mid), transparent 65%), var(--panel);
-  transition: border-color 280ms, transform 280ms var(--ease-out);
+  transition: border-color 280ms, background-color 240ms;
 }
-.division:is(:hover,:focus-visible) {
-  border-color: var(--brand-400);
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .division:hover {
+    border-color: var(--brand-400);
+    background-color: color-mix(in srgb, var(--panel) 93%, var(--brand-600));
+  }
+}
+.division:active {
+  background-color: color-mix(in srgb, var(--panel) 83%, var(--brand-600));
+  transition-duration: 70ms;
 }
 .divisionHead, .open {
   display: flex;
@@ -389,11 +404,15 @@
   align-items: center;
   grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.35fr) auto;
   gap: 28px;
-  padding: 26px 0;
+  padding: 26px 12px;
   border-bottom: 1px solid var(--line);
-  transition: background-color 240ms;
+  transition: background-color 200ms;
 }
-.tools a:is(:hover,:focus-visible) { background-color: var(--glass-bg-weak); }
+@media (hover: hover) {
+  .tools a:hover { background-color: var(--glass-bg-mid); }
+}
+.tools a:active { background-color: var(--ui-accent-soft); transition-duration: 70ms; }
+.tools a:focus-visible { outline-offset: -2px; }
 .tools svg { color: var(--brand-700); }
 .assistance {
   margin-top: 42px;
@@ -410,7 +429,10 @@
   gap: clamp(24px, 4vw, 64px);
 }
 .assistance a { color: var(--brand-700); gap: 8px; }
-.assistance a:hover { color: var(--ink-950); }
+@media (hover: hover) {
+  .assistance a:hover { color: var(--ink-950); }
+}
+.services .textLink:active { color: var(--brand-400); }
 .productNote {
   margin-top: 20px;
   color: var(--muted);
@@ -528,6 +550,8 @@
   .brandObject { width: min(340px, 100%); }
   .index { grid-template-columns: 1fr; }
   .index a { padding: 16px 18px; }
+  .index a:first-child { border-radius: 19px 19px 0 0; }
+  .index a:last-child { border-radius: 0 0 19px 19px; }
   .index a + a { border-left: 0; border-top: 1px solid var(--line); }
   .serviceSection { padding-block: 48px; }
   .kicker { margin-bottom: 16px; }
@@ -535,7 +559,7 @@
   .description { margin: 16px 0; }
   .sectionIntro { flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 26px; }
   .sectionIntro > p { flex: auto; max-width: 48ch; }
-  .tools a { grid-template-columns: 1fr auto; padding: 20px 0; gap: 10px; }
+  .tools a { grid-template-columns: 1fr auto; padding: 20px 10px; gap: 10px; }
   .tools svg { grid-area: 1 / 2; }
   .tools p { grid-column: 1 / -1; }
   .assistance { margin-top: 28px; padding: 22px 20px 14px; }
@@ -567,8 +591,5 @@
   .services svg,
   .division {
     transition: none;
-  }
-  .division:hover {
-    transform: none;
   }
 }

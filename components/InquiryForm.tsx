@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import CustomSelect from "./CustomSelect";
 import Arrow from "./Arrow";
 
 export default function InquiryForm() {
@@ -24,7 +25,7 @@ export default function InquiryForm() {
       });
 
       const result = (await response.json()) as { ok: boolean; message?: string };
-      if (!result.ok) {
+      if (!response.ok || !result.ok) {
         setStatus(result.message || "Submission failed");
         return;
       }
@@ -45,15 +46,15 @@ export default function InquiryForm() {
     <form className="inquiry-form" onSubmit={onSubmit}>
       <label>
         Message type
-        <span className="inquiry-type">
-          <select value={type} onChange={(event) => setType(event.target.value as "feedback" | "inquiry")}>
-            <option value="inquiry">Project inquiry</option>
-            <option value="feedback">Feedback</option>
-          </select>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="m5 8 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
+        <CustomSelect
+          ariaLabel="Message type"
+          value={type}
+          onChange={(value) => setType(value === "feedback" ? "feedback" : "inquiry")}
+          options={[
+            { value: "inquiry", label: "Project inquiry" },
+            { value: "feedback", label: "Feedback" },
+          ]}
+        />
       </label>
       <label>
         Name
@@ -71,7 +72,7 @@ export default function InquiryForm() {
         Message
         <textarea rows={4} placeholder="How can we help?" maxLength={1200} value={message} onChange={(event) => setMessage(event.target.value)} required />
       </label>
-      <button type="submit" className="button" disabled={loading}>
+      <button type="submit" className="button" disabled={loading} aria-busy={loading}>
         {loading ? "Sending..." : "Send message"} <Arrow />
       </button>
       <p role="status">{status}</p>

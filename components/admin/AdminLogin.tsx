@@ -13,28 +13,29 @@ export default function AdminLogin() {
     setLoading(true);
     setMessage("");
 
-    const response = await fetch("/api/admin/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password }),
-    });
+    try {
+      const response = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const result = (await response.json()) as { ok: boolean; message?: string };
+      if (!response.ok || !result.ok) {
+        setMessage(result.message || "Login failed");
+        setLoading(false);
+        return;
+      }
 
-    const result = (await response.json()) as { ok: boolean; message?: string };
-    setLoading(false);
-
-    if (!result.ok) {
-      setMessage(result.message || "Login failed");
-      return;
+      // A forwarding frame cannot keep the app's first-party session.
+      if (window.top && window.top !== window.self) {
+        window.top.location.href = window.location.href;
+      } else {
+        window.location.reload();
+      }
+    } catch {
+      setMessage("Unable to sign in. Check your connection and try again.");
+      setLoading(false);
     }
-
-    // The public domain currently embeds this app in a forwarding frame.
-    // Sessions must continue in the app's own secure top-level context.
-    if (window.top && window.top !== window.self) {
-      window.top.location.href = window.location.href;
-      return;
-    }
-
-    window.location.reload();
   }
 
   return (
@@ -47,12 +48,13 @@ export default function AdminLogin() {
           <form onSubmit={onSubmit} className="admin-login-form">
             <label>
               Username
-              <input value={username} onChange={(event) => setUsername(event.target.value)} required />
+              <input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
             </label>
             <label>
               Password
               <input
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
@@ -62,7 +64,7 @@ export default function AdminLogin() {
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
-          {message ? <p className="admin-error">{message}</p> : null}
+          {message ? <p className="admin-error" role="alert">{message}</p> : null}
         </div>
       </div>
     </section>

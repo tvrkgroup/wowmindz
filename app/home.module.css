@@ -36,10 +36,7 @@
   opacity: 0;
   transition: opacity 450ms ease;
 }
-.tile:is(:hover, :focus-visible)::before { opacity: 1; }
 .icons svg:first-child { transition: transform 450ms var(--ease-out); }
-.tile:is(:hover, :focus-visible) .icons svg:first-child { transform: translateY(-3px) rotate(-5deg); }
-.tile:is(:hover, :focus-visible) .icons svg:last-child { transform: translate(3px, -3px); color: var(--brand-700); }
 .icons {
   color: var(--brand-700);
   margin-bottom: clamp(26px, 3.2vw, 48px);
@@ -51,10 +48,18 @@
   font-size: 0.92rem;
   line-height: 1.75;
 }
-a.tile:hover, a.tile:focus-visible {
-  border-color: rgb(var(--brand-400-rgb) / 0.5);
-  background-color: rgb(var(--brand-600-rgb) / 0.10);
-  transform: translateY(-5px);
+a.tile:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  a.tile:hover::before { opacity: 1; }
+  a.tile:hover .icons svg:last-child { color: var(--brand-700); }
+  a.tile:hover { border-color: rgb(var(--brand-400-rgb) / 0.5); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  a.tile:hover:not(:active) .icons svg:first-child { transform: translateY(-3px) rotate(-5deg); }
+}
+a.tile:active {
+  background-color: color-mix(in srgb, var(--panel) 85%, var(--brand-600));
+  transition-duration: 70ms;
 }
 .invitation {
   isolation: isolate;

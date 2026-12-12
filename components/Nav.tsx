@@ -36,6 +36,7 @@ const safeFallback = {
 };
 
 function isActiveRoute(pathname: string, href: string) {
+  if (href === "/services" && pathname.startsWith("/projects/")) return true;
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }

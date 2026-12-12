@@ -799,6 +799,8 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
               <button
                 type="button"
                 key={item.id}
+                aria-pressed={activePanel === item.id}
+                aria-controls={item.id}
                 className={activePanel === item.id ? "is-active" : ""}
                 onClick={() => setActivePanel(item.id)}
               >
@@ -813,10 +815,10 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
               id="admin-branding"
             >
               <h3>Homepage Settings</h3>
-              <p className="admin-help">Core school identity and public contact information.</p>
+              <p className="admin-help">Company identity and public contact information.</p>
               <div className="admin-grid">
                 <label>
-                  School Name
+                  Company Name
                   <input
                     value={config.schoolName}
                     onChange={(event) => setConfig({ ...config, schoolName: event.target.value })}
@@ -919,6 +921,7 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
                     <div className="admin-theme-field">
                       <input
                         type="color"
+                        aria-label={item.label}
                         value={config.theme[item.key]}
                         onChange={(event) =>
                           setConfig({
@@ -931,6 +934,7 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
                         }
                       />
                       <input
+                        aria-label={`${item.label} hex value`}
                         value={config.theme[item.key]}
                         onChange={(event) =>
                           setConfig({
@@ -1230,7 +1234,7 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
                   Add News
                 </button>
               </div>
-              <p className="admin-help">Create, schedule, hide or publish school news updates.</p>
+              <p className="admin-help">Create, schedule, hide or publish company news updates.</p>
               {!visiblePageSet.has("news") ? (
                 <div className="admin-inline-alert">
                   <p className="admin-help">
@@ -1780,7 +1784,7 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
             </section>
           </div>
 
-          <div className="admin-actions admin-actions-sticky">
+          <div className="admin-actions">
             <button type="button" className="button" disabled={saving} onClick={() => saveConfig(config)}>
               {saving ? "Saving..." : "Save Settings"}
             </button>
@@ -1797,7 +1801,7 @@ export default function AdminDashboard({ initialConfig }: AdminDashboardProps) {
             <button type="button" className="button secondary" disabled={saving} onClick={resetToBaseline}>
               Rollback to Baseline
             </button>
-            <span className="admin-status">{status}</span>
+            <span className="admin-status" role="status">{status}</span>
           </div>
         </div>
       </div>

@@ -34,6 +34,7 @@ export default function ProjectGallery({ images, title }: { images: string[]; ti
             type="button"
             className={`projects-dot ${index === active ? "is-active" : ""}`}
             onClick={() => setActive(index)}
+            aria-pressed={index === active}
             aria-label={`View image ${index + 1}`}
           />
         ))}

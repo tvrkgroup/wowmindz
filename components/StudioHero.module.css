@@ -101,9 +101,16 @@
   background: #b2d1ff08;
   transition: background 220ms ease, border-color 220ms;
 }
-.pagination button:hover {
-  border-color: var(--brand-700);
-  background: rgb(var(--brand-400-rgb) / 0.18);
+@media (hover: hover) {
+  .pagination button:hover {
+    border-color: var(--brand-700);
+    background: rgb(var(--brand-400-rgb) / 0.18);
+  }
+  .scroll:hover span { color: white; }
+}
+.pagination button:active {
+  background: rgb(var(--brand-600-rgb) / 0.45);
+  transition-duration: 70ms;
 }
 .pagination span {
   color: #fff;
@@ -129,7 +136,7 @@
 }
 .scroll span { color: #c2d0e0; }
 .scroll svg { color: var(--brand-700); transition: transform 260ms ease; }
-.scroll:hover svg { transform: translateY(4px); }
+.scroll:active span { color: var(--brand-700); }
 
 @media (min-width: 1600px) {
   .scenery {
