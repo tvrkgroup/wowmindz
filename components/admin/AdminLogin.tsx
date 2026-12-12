@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Icon, { StudioMark } from "./Icon";
 
-export default function AdminLogin() {
+export default function AdminLogin({ configured }: { configured: boolean }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -12,6 +12,7 @@ export default function AdminLogin() {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading || !configured) return;
     setLoading(true);
     setMessage("");
 
@@ -28,12 +29,15 @@ export default function AdminLogin() {
         return;
       }
 
-      // A forwarding frame cannot keep the app's first-party session.
-      if (window.top && window.top !== window.self) {
-        window.top.location.href = window.location.href;
-      } else {
-        window.location.reload();
+      setPassword("");
+      setShowPassword(false);
+      const session = await fetch("/api/admin/session", { cache: "no-store" });
+      if (!session.ok || !(await session.json()).authenticated) {
+        setMessage("Your browser did not keep the session. Allow cookies for this site and try again.");
+        setLoading(false);
+        return;
       }
+      window.location.reload();
     } catch {
       setMessage("Unable to sign in. Check your connection and try again.");
       setLoading(false);
@@ -48,7 +52,7 @@ export default function AdminLogin() {
       </div>
       <div className="wm-access">
         <a className="wm-return" href="/"><Icon name="back" size={16} /> Back to website</a>
-        <form onSubmit={onSubmit} aria-busy={loading}>
+        <form method="post" action="/api/admin/login" onSubmit={onSubmit} aria-busy={loading}>
           <div className="wm-kicker">Studio admin</div>
           <h1>Welcome back</h1>
           <p>Sign in to manage the WowMindz website.</p>
@@ -56,20 +60,23 @@ export default function AdminLogin() {
           <div className="wm-credential">
             <Icon name="user" />
             <input id="wm-username" name="username" autoComplete="username" autoCapitalize="none"
+              disabled={!configured || loading} maxLength={128} spellCheck={false}
               placeholder="Enter your username" value={username} onChange={(event) => setUsername(event.target.value)} required />
           </div>
           <label htmlFor="wm-password">Password</label>
           <div className="wm-credential">
             <Icon name="lock" />
             <input id="wm-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password"
+              disabled={!configured || loading} maxLength={512}
               placeholder="Enter your password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-            <button type="button" className="wm-icon" aria-label={showPassword ? "Hide password" : "Show password"}
+            <button type="button" disabled={!configured || loading} className="wm-icon" aria-label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword(!showPassword)}>
               <Icon name={showPassword ? "hide" : "eye"} size={20} />
             </button>
           </div>
+          {!configured && <p className="wm-error" role="alert">Sign-in is unavailable. Contact the site owner.</p>}
           {message && <p className="wm-error" role="alert">{message}</p>}
-          <button type="submit" className="wm-btn primary" disabled={loading}>
+          <button type="submit" className="wm-btn primary" disabled={!configured || loading}>
             {loading ? "Signing in..." : "Sign in"} <Icon name="arrow" />
           </button>
         </form>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { checkAdminWrite, isAdminAuthenticated } from "@/lib/admin-auth";
 import { getSiteConfig, updateSiteConfig } from "@/lib/site-config";
 import type { SiteConfig } from "@/lib/site-config-schema";
 
@@ -18,10 +18,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const authenticated = await isAdminAuthenticated();
-  if (!authenticated) {
-    return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await checkAdminWrite(request);
+  if (denied) return denied;
 
   try {
     const payload = (await request.json()) as Partial<SiteConfig>;

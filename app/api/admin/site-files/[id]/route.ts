@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { checkAdminWrite } from "@/lib/admin-auth";
 import { deleteSiteFileFromCloudinary } from "@/lib/cloudinary-media";
 import { getSiteConfig, updateSiteConfig } from "@/lib/site-config";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: { id: string } }
 ) {
-  const authenticated = await isAdminAuthenticated();
-  if (!authenticated) {
-    return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await checkAdminWrite(request);
+  if (denied) return denied;
 
   try {
     const id = context.params.id;

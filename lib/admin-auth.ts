@@ -1,153 +1,107 @@
-import crypto from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 
-const COOKIE_NAME = "sb_admin_session";
-const SESSION_AGE_SECONDS = 60 * 60 * 12;
+const production = process.env.NODE_ENV === "production";
+const COOKIE_NAME = production ? "__Host-wm_admin" : "wm_admin";
+const SESSION_AGE_SECONDS = 2 * 60 * 60;
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: "strict",
+  secure: production,
+  path: "/",
+} as const;
 
-interface SessionPayload {
-  username: string;
-  issuedAt: number;
-}
+function credentials() {
+  const username = process.env.ADMIN_USERNAME?.trim();
+  const password = process.env.ADMIN_PASSWORD;
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim();
 
-const globalAdminAuthState = globalThis as unknown as {
-  __sbAdminSecretFallbackWarned?: boolean;
-};
-
-function getSecret() {
-  const candidates = [
-    process.env.ADMIN_SESSION_SECRET,
-    process.env.SB_ADMIN_SESSION_SECRET,
-    process.env.SESSION_SECRET,
-    process.env.AUTH_SECRET,
-    process.env.NEXTAUTH_SECRET,
-  ]
-    .map((value) => value?.trim() || "")
-    .filter(Boolean);
-
-  if (candidates.length > 0) return candidates[0];
-
-  const fallbackSeed = [
-    process.env.ADMIN_USERNAME || "",
-    process.env.ADMIN_PASSWORD || "",
-    process.env.ADMIN_PASSWORDS || "",
-    process.env.VERCEL_PROJECT_PRODUCTION_URL || "",
-    process.env.VERCEL_URL || "",
-    process.env.NEXT_PUBLIC_SITE_URL || "",
-    "wowmindz-admin-fallback-secret-v1",
-  ].join("|");
-
-  if (process.env.NODE_ENV === "production" && !globalAdminAuthState.__sbAdminSecretFallbackWarned) {
-    console.warn(
-      "[admin-auth] No explicit session secret env var found. Using derived fallback secret; set ADMIN_SESSION_SECRET."
-    );
-    globalAdminAuthState.__sbAdminSecretFallbackWarned = true;
-  }
-
-  return crypto.createHash("sha256").update(fallbackSeed).digest("hex");
-}
-
-function toBase64Url(input: string) {
-  return Buffer.from(input, "utf8").toString("base64url");
-}
-
-function fromBase64Url(input: string) {
-  return Buffer.from(input, "base64url").toString("utf8");
-}
-
-function createSignature(payload: string) {
-  return crypto.createHmac("sha256", getSecret()).update(payload).digest("base64url");
-}
-
-function isSafeEqual(a: string, b: string) {
-  const encoder = new TextEncoder();
-  const aBuffer = encoder.encode(a);
-  const bBuffer = encoder.encode(b);
-  if (aBuffer.length !== bBuffer.length) return false;
-  return crypto.timingSafeEqual(aBuffer, bBuffer);
-}
-
-export function getAdminCredentials() {
-  const envUsername = (process.env.ADMIN_USERNAME || "admin").trim();
-  const envPassword = (process.env.ADMIN_PASSWORD || "").trim();
-  const envPasswordList = (process.env.ADMIN_PASSWORDS || "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  const passwordCandidates = Array.from(
-    new Set([envPassword, ...envPasswordList, "admin", "admin@123"].filter(Boolean))
-  );
-
-  return {
-    username: envUsername || "admin",
-    passwords: passwordCandidates,
-  };
-}
-
-export function verifyAdminCredentials(inputUsername: string, inputPassword: string) {
-  const creds = getAdminCredentials();
-  const usernameOk = isSafeEqual(inputUsername.trim().toLowerCase(), creds.username.trim().toLowerCase());
-  const passwordOk = creds.passwords.some((password) => isSafeEqual(inputPassword.trim(), password.trim()));
-  return usernameOk && passwordOk;
-}
-
-export function createSessionToken(username: string) {
-  const payload: SessionPayload = {
-    username,
-    issuedAt: Date.now(),
-  };
-  const encodedPayload = toBase64Url(JSON.stringify(payload));
-  const signature = createSignature(encodedPayload);
-  return `${encodedPayload}.${signature}`;
-}
-
-export function verifySessionToken(token: string | undefined): SessionPayload | null {
-  if (!token || !token.includes(".")) return null;
-  const [encodedPayload, signature] = token.split(".");
-  if (!encodedPayload || !signature) return null;
-  const expected = createSignature(encodedPayload);
-  if (!isSafeEqual(signature, expected)) return null;
-
-  try {
-    const payload = JSON.parse(fromBase64Url(encodedPayload)) as SessionPayload;
-    const age = Date.now() - payload.issuedAt;
-    if (!payload.username || age < 0 || age > SESSION_AGE_SECONDS * 1000) return null;
-    return payload;
-  } catch {
+  if (!username || username.length > 128 ||
+      !password || Array.from(password.trim()).length < 15 || password.length > 512 ||
+      !secret || secret.length < 32 || secret === "replace-with-a-long-random-secret" ||
+      secret === password.trim() || password.trim().toLowerCase() === username.toLowerCase()) {
     return null;
   }
+  return { username, password, secret };
 }
 
-export async function isAdminAuthenticated() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  return Boolean(verifySessionToken(token));
+export function adminLoginConfigured() {
+  return credentials() !== null;
+}
+
+function mac(key: string, value: string) {
+  return createHmac("sha256", key).update(value).digest("base64url");
+}
+
+function equalMac(a: string, b: string) {
+  const encoder = new TextEncoder();
+  return timingSafeEqual(encoder.encode(a), encoder.encode(b));
+}
+
+type Credentials = NonNullable<ReturnType<typeof credentials>>;
+
+// A credential rotation invalidates outstanding sessions without putting credentials in the cookie.
+function signature(config: Credentials, payload: string) {
+  const key = mac(config.secret, JSON.stringify(["wm-admin-v2", config.username, config.password]));
+  return mac(key, payload);
+}
+
+export async function signInAdmin(username: string, password: string) {
+  const config = credentials();
+  if (!config) return false;
+  const account = (name: string, pass: string) =>
+    mac(config.secret, JSON.stringify([name.trim().toLowerCase(), pass]));
+  if (!equalMac(account(username, password), account(config.username, config.password))) return false;
+
+  const payload = Date.now() + "." + randomBytes(24).toString("base64url");
+  const token = payload + "." + signature(config, payload);
+  const jar = await cookies();
+  jar.set(COOKIE_NAME, token, { ...cookieOptions, maxAge: SESSION_AGE_SECONDS });
+  return true;
+}
+
+export function verifySessionToken(token: string | undefined) {
+  const config = credentials();
+  if (!config || !token || !/^\d{13}\.[\w-]{32}\.[\w-]{43}$/.test(token)) return null;
+  const [issuedAt, nonce, supplied] = token.split(".");
+  const expected = signature(config, issuedAt + "." + nonce);
+  if (!equalMac(supplied, expected)) return null;
+  const age = Date.now() - Number(issuedAt);
+  return age >= 0 && age < SESSION_AGE_SECONDS * 1000 ? config.username : null;
 }
 
 export async function getAuthenticatedAdminUsername() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  const session = verifySessionToken(token);
-  return session?.username || null;
+  const jar = await cookies();
+  return verifySessionToken(jar.get(COOKIE_NAME)?.value);
 }
 
-export async function setAdminSessionCookie(token: string) {
-  const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_AGE_SECONDS,
-    path: "/",
-  });
+export async function isAdminAuthenticated() {
+  return (await getAuthenticatedAdminUsername()) !== null;
 }
 
 export async function clearAdminSessionCookie() {
-  const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 0,
-    path: "/",
-  });
+  const jar = await cookies();
+  jar.set(COOKIE_NAME, "", { ...cookieOptions, maxAge: 0 });
+  jar.set("sb_admin_session", "", { ...cookieOptions, maxAge: 0 });
+}
+
+// Check the actual request host, not a client-supplied forwarding chain.
+// Browsers send Origin on same-origin fetch POST/PUT/DELETE requests.
+export function isAdminOrigin(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return false;
+  const host = request.headers.get("host");
+  const protocol = production ? "https:" : new URL(request.url).protocol;
+  return !!host && request.headers.get("origin") === protocol + "//" + host;
+}
+
+export async function checkAdminWrite(request: Request) {
+  if (!isAdminOrigin(request)) {
+    return NextResponse.json({ ok: false, message: "Invalid request origin" }, { status: 403 });
+  }
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
+  }
+  return null;
 }

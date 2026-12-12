@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { checkAdminWrite } from "@/lib/admin-auth";
 
 function extFromMime(type: string) {
   if (type.includes("png")) return "png";
@@ -10,10 +10,8 @@ function extFromMime(type: string) {
 }
 
 export async function POST(request: Request) {
-  const authenticated = await isAdminAuthenticated();
-  if (!authenticated) {
-    return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await checkAdminWrite(request);
+  if (denied) return denied;
 
   const repo = process.env.GITHUB_REPO;
   const token = process.env.GITHUB_TOKEN;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedAdminUsername, isAdminAuthenticated } from "@/lib/admin-auth";
+import { checkAdminWrite, getAuthenticatedAdminUsername } from "@/lib/admin-auth";
 import { uploadSiteFileToCloudinary } from "@/lib/cloudinary-media";
 import { getSiteConfig, updateSiteConfig } from "@/lib/site-config";
 
@@ -14,10 +14,8 @@ const ALLOWED_CATEGORIES = new Set([
 ]);
 
 export async function POST(request: Request) {
-  const authenticated = await isAdminAuthenticated();
-  if (!authenticated) {
-    return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
-  }
+  const denied = await checkAdminWrite(request);
+  if (denied) return denied;
 
   try {
     const formData = await request.formData();

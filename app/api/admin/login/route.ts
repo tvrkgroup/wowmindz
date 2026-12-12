@@ -1,86 +1,63 @@
+import { isIP } from "node:net";
 import { NextResponse } from "next/server";
-import { createSessionToken, setAdminSessionCookie, verifyAdminCredentials } from "@/lib/admin-auth";
-
-type Bucket = { attempts: number; blockedUntil: number };
+import { adminLoginConfigured, isAdminOrigin, signInAdmin } from "@/lib/admin-auth";
 
 const MAX_ATTEMPTS = 6;
-const BLOCK_MS = 10 * 60 * 1000;
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_BUCKETS = 4096;
+type Bucket = { attempts: number; expires: number };
+const attempts = new Map<string, Bucket>();
 
-const globalBuckets = globalThis as unknown as {
-  __sbLoginBuckets?: Map<string, Bucket>;
-};
-
-function getBucketStore() {
-  if (!globalBuckets.__sbLoginBuckets) {
-    globalBuckets.__sbLoginBuckets = new Map<string, Bucket>();
-  }
-  return globalBuckets.__sbLoginBuckets;
+function clientKey(request: Request) {
+  // Only trust the edge-provided address when hosted behind Vercel.
+  const ip = process.env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
+  return ip && isIP(ip) ? ip : "local";
 }
 
-function getClientKey(request: Request) {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) return forwardedFor.split(",")[0]?.trim() || "unknown";
-  return request.headers.get("x-real-ip") || "unknown";
+function failure(status: number, message: string, headers?: HeadersInit) {
+  return NextResponse.json({ ok: false, message }, { status, headers });
 }
 
 export async function POST(request: Request) {
+  if (!isAdminOrigin(request)) return failure(403, "Sign in from the admin page.");
+  if (!adminLoginConfigured()) return failure(503, "Sign-in is unavailable. Contact the site owner.");
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return failure(415, "Use the sign-in form.");
+  }
+  if (Number(request.headers.get("content-length")) > 8192) return failure(413, "Invalid request.");
+
+  const body = await request.json().catch(() => null);
+  if (typeof body?.username !== "string" || !body.username.trim() || body.username.length > 128 ||
+      typeof body.password !== "string" || !body.password || body.password.length > 512) {
+    return failure(400, "Enter a valid username and password.");
+  }
+
+  const key = clientKey(request);
+  const now = Date.now();
+  const bucket = attempts.get(key);
+  if (bucket && bucket.expires > now && bucket.attempts >= MAX_ATTEMPTS) {
+    return failure(429, "Too many attempts. Try again later.", {
+      "Retry-After": String(Math.ceil((bucket.expires - now) / 1000)),
+    });
+  }
+
   try {
-    const contentType = request.headers.get("content-type") || "";
-    let username = "";
-    let password = "";
-
-    if (contentType.includes("application/json")) {
-      const body = (await request.json()) as { username?: string; password?: string };
-      username = body.username?.trim() ?? "";
-      password = body.password?.trim() ?? "";
-    } else if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
-      const form = await request.formData();
-      username = form.get("username")?.toString().trim() ?? "";
-      password = form.get("password")?.toString().trim() ?? "";
-    } else {
-      // Fallback for proxies/clients that send plain text body.
-      const raw = await request.text();
-      try {
-        const parsed = JSON.parse(raw) as { username?: string; password?: string };
-        username = parsed.username?.trim() ?? "";
-        password = parsed.password?.trim() ?? "";
-      } catch {
-        const params = new URLSearchParams(raw);
-        username = params.get("username")?.trim() ?? "";
-        password = params.get("password")?.trim() ?? "";
+    if (!(await signInAdmin(body.username, body.password))) {
+      if (bucket && bucket.expires > now) {
+        bucket.attempts++;
+      } else {
+        if (attempts.size >= MAX_BUCKETS) {
+          for (const [id, entry] of attempts) if (entry.expires <= now) attempts.delete(id);
+          if (attempts.size >= MAX_BUCKETS) attempts.delete(attempts.keys().next().value!);
+        }
+        attempts.set(key, { attempts: 1, expires: now + WINDOW_MS });
       }
+      return failure(401, "Invalid username or password.");
     }
 
-    if (!username || !password) {
-      return NextResponse.json({ ok: false, message: "Username and password are required" }, { status: 400 });
-    }
-
-    const key = getClientKey(request);
-    const buckets = getBucketStore();
-    const now = Date.now();
-    const bucket = buckets.get(key) || { attempts: 0, blockedUntil: 0 };
-
-    if (bucket.blockedUntil > now) {
-      return NextResponse.json(
-        { ok: false, message: "Too many attempts. Try again later." },
-        { status: 429 }
-      );
-    }
-
-    if (!verifyAdminCredentials(username, password)) {
-      const attempts = bucket.attempts + 1;
-      const blockedUntil = attempts >= MAX_ATTEMPTS ? now + BLOCK_MS : 0;
-      buckets.set(key, { attempts, blockedUntil });
-      return NextResponse.json({ ok: false, message: "Invalid credentials" }, { status: 401 });
-    }
-
-    buckets.set(key, { attempts: 0, blockedUntil: 0 });
-    const token = createSessionToken(username);
-    await setAdminSessionCookie(token);
+    attempts.delete(key);
     return NextResponse.json({ ok: true });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown login error";
-    console.error("[admin/login] failed:", message);
-    return NextResponse.json({ ok: false, message: "Server error during login" }, { status: 500 });
+  } catch {
+    return failure(500, "Unable to sign in. Please try again.");
   }
 }
