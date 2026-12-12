@@ -6,50 +6,59 @@ import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { brandLogo } from "@/config/template-config";
 import { capabilities } from "@/content/home-content";
-import { portfolio } from "@/content/portfolio";
-import WorkPreview from "@/components/projects/WorkPreview";
+import { lexaMentUrl, portfolio } from "@/content/portfolio";
+import WorkShowcase from "@/components/projects/WorkShowcase";
 import Arrow from "@/components/Arrow";
 import styles from "./services.module.css";
 
 export const metadata: Metadata = {
   title: "Services & Products | WowMindz Technologies",
   description:
-    "Website development and LexaMent, the modular management platform from WowMindz. Explore EdLexa today, with MedLexa and BldLexa coming soon.",
+    "Explore websites, apps, marketing and automation from WowMindz, plus the LexaMent platform and its EdLexa, MedLexa and BldLexa divisions.",
 };
 
-const products = [
+const divisions = [
   {
-    name: "QuizLexa",
-    label: "Assess. Understand. Improve.",
-    description:
-      "Manage MCQ tests, mock tests, question banks, reports and test selling, with assessment security settings and certificates for eligible assessments.",
-    kind: "Assessment platform",
-    mark: "Q",
-    href: "https://lms.wowmindz.com/quizlexa",
+    name: "EdLexa",
+    label: "Education",
+    status: "Available now",
+    icon: "m2 8 10-5 10 5-10 5L2 8Zm4 2v6q6 5 12 0v-6m4-2v9",
+    description: "Run an academy with branded courses, assessments, live quizzes and learner progress in one workspace.",
+    path: "edlexa",
   },
   {
-    name: "CourseLexa",
-    label: "Teach. Learn. Move forward.",
-    description:
-      "Create courses, deliver lessons and manage learner access, progress and branding, with certificates for eligible courses.",
-    kind: "Course platform",
-    mark: "C",
-    href: "https://lms.wowmindz.com/courselexa",
+    name: "MedLexa",
+    label: "Healthcare",
+    status: "Early access",
+    icon: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+    description: "A hospital workspace for reception, clinical teams and administrators to coordinate patient visits.",
+    path: "medlexa",
+  },
+  {
+    name: "BldLexa",
+    label: "Construction",
+    status: "Early access",
+    icon: "M2 21h20M4 21V6l10-3v18m0-12 6 2v10M8 9h2m-2 4h2m-2 4h2",
+    description: "A project workspace for field teams and engineers to organise site work, drawings and costs.",
+    path: "bldlexa",
   },
 ];
 
-const upcoming = [
+const products = [
   {
-    code: "MedLexa",
-    name: "Healthcare management",
-    description: "A future healthcare-management division under LexaMent. Coming soon; early-access enquiries are open.",
-    href: "https://lms.wowmindz.com/medlexa",
+    name: "CourseLexa",
+    description: "Build courses, publish lessons and track progress in a branded academy.",
+    path: "courselexa",
   },
   {
-    code: "BldLexa",
-    name: "Construction & property management",
-    description: "A future construction and property-management division under LexaMent. Coming soon; early-access enquiries are open.",
-    href: "https://lms.wowmindz.com/bldlexa",
+    name: "QuizLexa",
+    description: "Organise question banks, sell mock tests and review assessment reports.",
+    path: "quizlexa",
+  },
+  {
+    name: "TikLexa",
+    description: "Host a live quiz and let participants join the session with a six-digit code.",
+    path: "edlexa/tiklexa",
   },
 ];
 
@@ -86,8 +95,10 @@ export default async function ServicesPage() {
             </div>
           </div>
           <nav className={styles.brandObject} aria-label="Service orbit">
-            <div className={styles.orbit} />
-            <div className={styles.orbitInner} />
+            <div className={styles.rings} aria-hidden="true">
+              <div className={styles.orbit} />
+              <div className={styles.orbitInner} />
+            </div>
             <span className={styles.objectLabel}>Ideas, connected.</span>
             <div className={styles.core}>
               <img src={brandLogo(config.logoPath)} alt="" />
@@ -102,7 +113,7 @@ export default async function ServicesPage() {
               02 / LexaMent
             </a>
             <a href="#next" className={`${styles.node} ${styles.nodeSystems}`}>
-              03 / Systems
+              03 / EdLexa
             </a>
             <span className={styles.objectFoot}>Involve. Solve. Evolve.</span>
           </nav>
@@ -119,7 +130,7 @@ export default async function ServicesPage() {
             <span>02</span> LexaMent <Arrow />
           </a>
           <a href="#next">
-            <span>03</span> What&apos;s Next <Arrow />
+            <span>03</span> EdLexa tools <Arrow />
           </a>
         </nav>
 
@@ -190,21 +201,10 @@ export default async function ServicesPage() {
               <h2 id="work-title">Websites and platforms.</h2>
             </div>
             <p>
-              Explore live sites, product work and a design study from the studio.
+              Visit our live projects and see what we’re building next.
             </p>
           </div>
-          <div className={styles.workGrid}>
-            {work.map((item) => (
-              <article key={item.website ?? item.details} data-reveal="project" className={styles.project}>
-                <WorkPreview item={item} />
-                <h3>{item.title}</h3>
-                <p>{item.summary}</p>
-                {item.details && item.website && (
-                  <Link className="text-link" href={item.details}>View details <Arrow /></Link>
-                )}
-              </article>
-            ))}
-          </div>
+          <WorkShowcase items={[...work.featured, ...work.additional]} list />
           <p className={styles.productNote}>
             Have something in mind?{" "}
             <Link href="/contact">Let&apos;s talk about it.</Link>
@@ -226,107 +226,71 @@ export default async function ServicesPage() {
           className={`container ${styles.serviceSection}`}
           aria-labelledby="lms-title"
         >
-          <div className={styles.sectionHeading}>
-            <p className={styles.kicker}>02 / LexaMent management platform</p>
-            <span className={styles.status}>EdLexa available now</span>
-          </div>
           <div className={styles.sectionIntro}>
-            <h2 id="lms-title">
-              Meet LexaMent.
-            </h2>
-            <p>
-              LexaMent is the modular management platform from WowMindz.
-              Start with EdLexa for education, learning and assessment. MedLexa
-              and BldLexa are coming soon.
-            </p>
-          </div>
-          <span id="learning" aria-hidden="true" />
-          <div className={styles.platformIntro}>
-            <a href="https://lms.wowmindz.com/" className="button" target="_blank" rel="noopener noreferrer">
+            <div>
+              <p className={styles.kicker}>02 / Management platform</p>
+              <h2 id="lms-title">Meet LexaMent.</h2>
+              <p className={styles.description}>One modular platform from WowMindz, with a dedicated workspace for each industry.</p>
+            </div>
+            <a href={lexaMentUrl} className="button" target="_blank" rel="noopener noreferrer">
               Explore LexaMent <Arrow direction="up-right" />
             </a>
-
-            <div className={styles.sectionHeading}>
-              <div>
-                <h3>EdLexa</h3>
-              </div>
-              <a href="https://lms.wowmindz.com/edlexa" className={styles.textLink} target="_blank" rel="noopener noreferrer">Explore EdLexa <Arrow direction="up-right" /></a>
-            </div>
-            <p className={styles.description}>Our education-management division brings CourseLexa and QuizLexa together, with shared assistance from Lexa AI.</p>
           </div>
-          <div className={styles.products}>
-            {products.map((product) => (
-              <article
-                data-interactive-surface
-                key={product.name}
-                className={styles.product}
-              >
-                <div className={styles.productTop}>
-                  <span className={styles.productMark} aria-hidden="true">
-                    {product.mark}
-                    <i />
+          <div className={styles.divisions}>
+            {divisions.map((division) => (
+              <a key={division.name} className={styles.division} data-interactive-surface
+                href={lexaMentUrl + division.path} target="_blank" rel="noopener noreferrer">
+                <div className={styles.divisionHead}>
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d={division.icon} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+                  </svg>
+                  <span className={division.status === "Available now" ? styles.status : styles.upcomingStatus}>
+                    {division.status}
                   </span>
-                  <span className={styles.productType}>{product.kind}</span>
                 </div>
-                <h3>{product.name}</h3>
-                <p className={styles.productTagline}>{product.label}</p>
-                <p className={styles.productDescription}>
-                  {product.description}
-                </p>
-                <a
-                  href={product.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Explore ${product.name} (opens in a new tab)`}
-                  className={styles.productLink}
-                >
-                  Explore {product.name} <Arrow direction="up-right" />
-                </a>
-              </article>
+                <h3>{division.name}</h3>
+                <span className={styles.industry}>{division.label}</span>
+                <p>{division.description}</p>
+                <span className={styles.open}>Explore {division.name} <Arrow direction="up-right" /></span>
+              </a>
             ))}
           </div>
-          <p className={styles.productNote}>
-            Certificates are part of EdLexa and apply to eligible CourseLexa courses and QuizLexa assessments.
-          </p>
-          <aside className={styles.platformIntro} aria-label="EdLexa shared assistance">
-            <h3>Lexa AI for EdLexa</h3>
-            <p className={styles.description}>Free guidance and help are available now. Advanced task-based AI tools are planned, with transparent credit usage when introduced.</p>
-            <div className={styles.actions}>
-              <a className={styles.textLink} href="https://lms.wowmindz.com/sign-in" target="_blank" rel="noopener noreferrer">Open workspace <Arrow direction="up-right" /></a>
-              <a className={styles.textLink} href="https://lms.wowmindz.com/academies" target="_blank" rel="noopener noreferrer">Find an academy <Arrow direction="up-right" /></a>
-              <a className={styles.textLink} href="https://lms.wowmindz.com/help" target="_blank" rel="noopener noreferrer">Get help <Arrow direction="up-right" /></a>
-            </div>
-          </aside>
         </section>
 
         <section
           id="next"
           data-flow
           className={`container ${styles.serviceSection}`}
-          aria-labelledby="next-title"
+          aria-labelledby="tools-title"
         >
-          <div className={styles.sectionHeading}>
-            <p className={styles.kicker}>03 / What&apos;s next</p>
-            <span className={styles.upcomingStatus}>Upcoming</span>
+          <div id="learning" className={styles.sectionIntro}>
+            <div>
+              <p className={styles.kicker}>03 / Inside EdLexa</p>
+              <h2 id="tools-title">Tools for your academy.</h2>
+            </div>
+            <p>Plan a course, assess individual progress or bring a whole room into a live quiz.</p>
           </div>
-          <div className={styles.sectionIntro}>
-            <h2 id="next-title">
-              Upcoming divisions.
-            </h2>
-            <p>
-              The next LexaMent divisions will focus on healthcare and construction/property management. Both are coming soon and open for early-access enquiries only.
-            </p>
-          </div>
-          <div className={styles.roadmap}>
-            {upcoming.map((item) => (
-              <article data-interactive-surface key={item.code}>
-                <span className={styles.systemCode}>{item.code}</span>
-                <h3>{item.name}</h3>
-                <p>{item.description}</p>
-                <a href={item.href} className={styles.roadmapLabel} target="_blank" rel="noopener noreferrer">Coming soon · Early access <Arrow direction="up-right" /></a>
-              </article>
+          <div className={styles.tools}>
+            {products.map((product) => (
+              <a key={product.name} href={lexaMentUrl + product.path} target="_blank" rel="noopener noreferrer">
+                <h3>{product.name}</h3>
+                <p>{product.description}</p>
+                <Arrow direction="up-right" />
+              </a>
             ))}
           </div>
+          <p className={styles.productNote}>
+            EdLexa certificates are available for eligible CourseLexa courses and QuizLexa assessments.
+          </p>
+          <aside className={styles.assistance} aria-label="EdLexa shared assistance">
+            <h3>Lexa AI for EdLexa</h3>
+            <p>Get free guidance across EdLexa. Advanced task-based tools with transparent credit usage are planned.</p>
+            <div className={styles.actions}>
+              <a className={styles.textLink} href={lexaMentUrl + "sign-in"} target="_blank" rel="noopener noreferrer">Open workspace <Arrow direction="up-right" /></a>
+              <a className={styles.textLink} href={lexaMentUrl + "academies"} target="_blank" rel="noopener noreferrer">Find an academy <Arrow direction="up-right" /></a>
+              <a className={styles.textLink} href={lexaMentUrl + "help"} target="_blank" rel="noopener noreferrer">Get help <Arrow direction="up-right" /></a>
+            </div>
+          </aside>
           <div className={styles.closing}>
             <div>
               <p className={styles.kicker}>Built around your next move</p>

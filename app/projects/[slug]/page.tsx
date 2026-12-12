@@ -7,7 +7,7 @@ import ProjectGallery from "@/components/projects/ProjectGallery";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { simpleMarkupToHtml } from "@/lib/rich-text";
-import { isArchivedWebsite } from "@/content/portfolio";
+import { pendingProject } from "@/content/portfolio";
 
 export default async function ProjectDetailPage({ params }: { params: { slug: string } }) {
   await enforcePageVisibility("academics");
@@ -15,6 +15,7 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
   const project = (config.projects || []).find((item) => item.slug === params.slug && item.status === "published");
   if (!project) notFound();
 
+  const pending = pendingProject(project);
   const images = Array.from(new Set([project.coverImage, ...(project.galleryImages || [])].filter(Boolean)));
 
   return (
@@ -22,22 +23,26 @@ export default async function ProjectDetailPage({ params }: { params: { slug: st
       <Nav />
       <section className="section article-detail">
         <div className="container article-detail-wrap project-detail-wrap">
-          <p className="eyebrow">{project.category}</p>
-          <h1>{project.title}</h1>
+          <p className="eyebrow">{pending ? "In development" : project.category}</p>
+          <h1>{pending?.title ?? project.title}</h1>
           <div className="projects-detail-head">
-            <p className="article-date">{project.company}</p>
-            {project.website && !isArchivedWebsite(project.website) ? (
+            <p className="article-date">{pending?.type ?? project.company}</p>
+            {project.website && !pending ? (
               <a href={project.website} target="_blank" rel="noreferrer" className="button secondary">
                 Visit website <Arrow direction="up-right" />
               </a>
             ) : null}
           </div>
-          <p className="article-summary">{project.summary || project.description}</p>
-          <ProjectGallery images={images} title={project.title} />
-          <article
-            className="article-content"
-            dangerouslySetInnerHTML={{ __html: simpleMarkupToHtml(project.content || project.description) }}
-          />
+          <p className="article-summary">{pending?.summary || project.summary || project.description}</p>
+          {!pending && (
+            <>
+              <ProjectGallery images={images} title={project.title} />
+              <article
+                className="article-content"
+                dangerouslySetInnerHTML={{ __html: simpleMarkupToHtml(project.content || project.description) }}
+              />
+            </>
+          )}
           <Link className="text-link" href="/services#selected-work"><Arrow direction="left" /> All work</Link>
         </div>
       </section>

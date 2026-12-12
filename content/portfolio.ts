@@ -1,94 +1,86 @@
-import { isTemplateImage } from "@/lib/article-image";
 import type { SiteProject } from "@/lib/site-config-schema";
 
-interface WorkInfo {
+export interface PortfolioItem {
   title: string;
   type: string;
-  summary: string;
-  image?: string;
-  artwork?: "prathipa" | "ktvr";
-  concept?: boolean;
-  studioProduct?: boolean;
+  icon: string;
+  website?: string;
+  details?: string;
+  inProgress?: boolean;
 }
 
-type PublishedSite = WorkInfo & { website: string; details?: string };
-export type PortfolioItem = PublishedSite | (WorkInfo & { details: string; website?: never });
+export const lexaMentUrl = "https://lms.wowmindz.com/";
 
-const showcase: PublishedSite[] = [
-  {
-    title: "Thrivikram Property Developers",
-    type: "Real estate / TPD",
-    summary: "A tour of TPD's approach to building homes, from the first drawing to the final walkthrough.",
-    image: "/images/work/tpd.webp",
-    website: "https://www.thrivikram.com/",
-  },
-  {
-    title: "Train With Epshi",
-    type: "Personal coaching",
-    summary: "A coach introduction and training guide that helps people choose between online and in-person sessions.",
-    image: "/images/work/epshi.webp",
-    website: "https://thrivikramrk.github.io/train-with-epshi/",
-  },
+export const selectedWork = [
   {
     title: "LexaMent",
     type: "Management platform",
-    summary: "Our modular platform brings course delivery and assessments together in EdLexa, its education division.",
-    image: "/images/work/lexament.webp",
-    website: "https://lms.wowmindz.com/",
-    studioProduct: true,
+    icon: "M12 2 2 7l10 5 10-5-10-5Zm-10 10 10 5 10-5M2 17l10 5 10-5",
+    website: lexaMentUrl,
   },
   {
-    title: "Ramakrishna Math, Ooty",
-    type: "Independent archive concept",
-    summary: "A redesign study exploring how readers could search 106 articles, browse events and revisit photo galleries.",
-    image: "/images/work/ooty.webp",
-    website: "https://rkm-ooty-comparison.vercel.app/",
-    concept: true,
+    title: "TPD",
+    type: "Thrivikram Property Developers",
+    icon: "M3 21V8l9-5 9 5v13m-18 0h18M8 21V11l4-2.5 4 2.5v10m-4-6v6",
+    website: "https://www.thrivikram.com/",
+  },
+  {
+    title: "KTVR",
+    type: "Web platform",
+    icon: "M4 3v18m16-18-9 9 9 9M13 3l-9 9 9 9",
+    domain: "ktvr.in",
+    slug: "ktvr-platform",
+    summary: "We’re building a web platform for KTVR, with a clear structure for its services and a direct route for customer enquiries.",
+  },
+  {
+    title: "Prathipa",
+    type: "Brand website",
+    icon: "M5 21V3h9a6 6 0 0 1 0 12H9m0 6V7h5a2 2 0 0 1 0 4H9",
+    domain: "prathipa.com",
+    slug: "prathipa-brand-site",
+    summary: "Prathipa’s new website is in development. The focus is on introducing the brand, presenting its products and making it easy to get in touch.",
   },
 ];
 
-// These projects have write-ups, but their original domains are no longer connected.
-const archive: Record<string, Pick<WorkInfo, "title" | "type" | "artwork">> = {
-  "prathipa.com": { title: "Prathipa", type: "Brand website", artwork: "prathipa" },
-  "ktvr.in": { title: "KTVR", type: "Web platform", artwork: "ktvr" },
-};
-
-function siteKey(website: string) {
+function hostname(url: string) {
   try {
-    const url = new URL(website);
-    const host = url.hostname.replace(/^www\./, "");
-    // GitHub Pages hosts multiple independent sites under one hostname.
-    return host.endsWith(".github.io") ? host + "/" + url.pathname.split("/")[1] : host;
+    return new URL(url).hostname.replace(/^www\./, "");
   } catch {
     return "";
   }
 }
 
-export function isArchivedWebsite(website: string) {
-  return Object.hasOwn(archive, siteKey(website));
+function matches(item: typeof selectedWork[number], project: SiteProject) {
+  const host = hostname(project.website);
+  return item.website ? hostname(item.website) === host : item.domain === host || item.slug === project.slug;
 }
 
-export function portfolio(projects: SiteProject[]): PortfolioItem[] {
-  const featured = new Map(showcase.map((item) => [siteKey(item.website), { ...item }]));
-  const additional: PortfolioItem[] = [];
-  for (const project of projects) {
-    if (project.status !== "published" || /wowmyspace/i.test([project.website, project.title, project.slug].join(" "))) continue;
-    const key = siteKey(project.website);
-    const match = featured.get(key);
-    const details = "/projects/" + project.slug;
-    if (match) {
-      match.details = details;
-      continue;
-    }
-    const archived = archive[key];
-    additional.push({
-      title: archived?.title ?? project.title,
-      type: archived?.type ?? project.category,
-      summary: project.summary || project.description,
-      image: [project.coverImage, ...project.galleryImages].find((src) => src && !isTemplateImage(src)),
-      artwork: archived?.artwork,
-      details,
-    });
-  }
-  return [...featured.values(), ...additional];
+export function pendingProject(project: SiteProject) {
+  return selectedWork.find((item) => item.domain && matches(item, project));
+}
+
+export function portfolio(projects: SiteProject[]) {
+  const published = projects.filter((project) =>
+    project.status === "published" && !/wowmyspace/i.test([project.website, project.title, project.slug].join(" "))
+  );
+  const featured: PortfolioItem[] = selectedWork.map((item) => {
+    const project = published.find((entry) => matches(item, entry));
+    return {
+      title: item.title,
+      type: item.type,
+      icon: item.icon,
+      website: item.website,
+      inProgress: !item.website,
+      details: project ? "/projects/" + project.slug : undefined,
+    };
+  });
+  const additional: PortfolioItem[] = published
+    .filter((project) => !selectedWork.some((item) => matches(item, project)))
+    .map((project) => ({
+      title: project.title,
+      type: project.category,
+      icon: "M3 4h18v16H3zM3 9h18M7 6.5h.1",
+      details: "/projects/" + project.slug,
+    }));
+  return { featured, additional };
 }

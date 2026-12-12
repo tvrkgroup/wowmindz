@@ -6,6 +6,7 @@ import Nav from "@/components/Nav";
 import { getTemplateFeatureFlags } from "@/config/template-config";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
+import ScrollArtwork from "./ScrollArtwork";
 import styles from "./why-us.module.css";
 
 export const metadata: Metadata = {
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 const principles = [
   {
     title: "Design around a decision.",
-    body: "A family choosing a builder wants to know who will handle each stage of their home. Someone choosing a coach needs to know if training fits their schedule. On the TPD and Train With Epshi sites, those different questions shaped what we put in front of visitors first.",
+    body: "A family choosing a builder wants to know who will handle each stage of their home. On the Thrivikram Property Developers site, we show how the team works from the first drawing to the final walkthrough, before asking anyone to get in touch.",
   },
   {
     title: "Test the smallest useful version.",
@@ -46,12 +47,12 @@ function StudioLayers() {
           <path d="M0 0 64 32M64 0 0 32" stroke="currentColor" strokeWidth=".6" opacity=".38" />
         </pattern>
       </defs>
-      <g stroke="currentColor" opacity=".5" strokeDasharray="3 5">
+      <g className={styles.guides} stroke="currentColor" opacity=".5" strokeDasharray="3 5">
         <path d="M42 138v152M478 138v152M260 248v152M260 30v152" />
       </g>
       {[152, 76, 0].map((y) => (
         <g key={y} transform={`translate(0 ${y})`}>
-          <g className={styles.plane}>
+          <g className={y === 0 ? styles.topPlane : y === 152 ? styles.basePlane : undefined}>
             <use href="#sheet" y="5" fill="var(--night)" fillOpacity=".75" stroke="currentColor" strokeOpacity=".5" />
             <use href="#sheet" fill="url(#plane)" stroke="currentColor" strokeWidth="1.3" />
             {y === 152 ? <use href="#sheet" fill="url(#draft)" /> : y === 76 ? (
@@ -89,7 +90,7 @@ export default async function WhyUsPage() {
             </p>
             {enableAcademicsPage && <Link href="/services#selected-work" className="text-link">See our work <Arrow /></Link>}
           </div>
-          <StudioLayers />
+          <ScrollArtwork><StudioLayers /></ScrollArtwork>
         </section>
         <section className={styles.reasons} aria-labelledby="why-heading">
           <div>

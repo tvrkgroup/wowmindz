@@ -55,12 +55,9 @@
 }
 .outro h2 { max-width: 18ch; }
 @media (prefers-reduced-motion: no-preference) {
-  .layers > g:nth-of-type(3) .plane { animation: assemble 940ms var(--ease-out) both; }
-  .layers > g:nth-of-type(4) .plane { animation: assemble 1050ms 110ms var(--ease-out) both; }
-  @keyframes assemble {
-    from { opacity: 0.4; transform: translateY(68px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
+  .topPlane { transform: translateY(calc(58px * var(--assembly, 0))); }
+  .basePlane { transform: translateY(calc(-58px * var(--assembly, 0))); }
+  .guides { opacity: calc(0.5 * (1 - var(--assembly, 0))); }
   .reasons article[data-entered]::before { animation: rule 840ms var(--ease-out); }
   @keyframes rule { from { transform: scaleX(0); } }
 }

@@ -56,7 +56,7 @@ export default async function Home() {
               </div>
               <Link className="text-link" href="/services#selected-work">View all work <Arrow /></Link>
             </div>
-            <WorkShowcase items={portfolio(config.projects).filter((item) => !item.studioProduct)} />
+            <WorkShowcase items={portfolio(config.projects).featured} />
           </section>
         )}
         <section data-flow className={`container ${styles.end}`}>
