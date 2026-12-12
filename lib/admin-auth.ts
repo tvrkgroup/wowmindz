@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 
 const production = process.env.NODE_ENV === "production";
 const COOKIE_NAME = production ? "__Host-wm_admin" : "wm_admin";
+export const CHALLENGE_COOKIE = production ? "__Host-wm_challenge" : "wm_challenge";
+export const CHALLENGE_SECONDS = 120;
 const SESSION_AGE_SECONDS = 2 * 60 * 60;
 const cookieOptions = {
   httpOnly: true,
@@ -17,10 +19,15 @@ function credentials() {
   const password = process.env.ADMIN_PASSWORD;
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
 
-  if (!username || username.length > 128 ||
-      !password || Array.from(password.trim()).length < 15 || password.length > 512 ||
-      !secret || secret.length < 32 || secret === "replace-with-a-long-random-secret" ||
-      secret === password.trim() || password.trim().toLowerCase() === username.toLowerCase()) {
+  const invalid = !username || username.length > 128 ? "ADMIN_USERNAME"
+    : !password || Array.from(password.trim()).length < 15 || password.length > 512 ||
+      password.trim().toLowerCase() === username.toLowerCase() ? "ADMIN_PASSWORD"
+    : !secret || secret.length < 32 || secret === "replace-with-a-long-random-secret" ||
+      secret === password.trim() ? "ADMIN_SESSION_SECRET" : null;
+  if (invalid || !username || !password || !secret) {
+    if (process.env.VERCEL_ENV === "production") {
+      console.error("[admin] Missing or invalid production setting:", invalid);
+    }
     return null;
   }
   return { username, password, secret };
@@ -43,22 +50,37 @@ type Credentials = NonNullable<ReturnType<typeof credentials>>;
 
 // A credential rotation invalidates outstanding sessions without putting credentials in the cookie.
 function signature(config: Credentials, payload: string) {
-  const key = mac(config.secret, JSON.stringify(["wm-admin-v2", config.username, config.password]));
+  const key = mac(config.secret, JSON.stringify(["wm-admin-v3", config.username, config.password]));
   return mac(key, payload);
 }
 
-export async function signInAdmin(username: string, password: string) {
+export function checkAdminPassword(username: string, password: string) {
   const config = credentials();
-  if (!config) return false;
+  if (!config) return null;
   const account = (name: string, pass: string) =>
     mac(config.secret, JSON.stringify([name.trim().toLowerCase(), pass]));
-  if (!equalMac(account(username, password), account(config.username, config.password))) return false;
+  return equalMac(account(username, password), account(config.username, config.password)) ? config.username : null;
+}
 
+export function challengeBinding(nonce: string) {
+  const config = credentials();
+  if (!config) throw new Error("Sign-in unavailable");
+  return signature(config, "challenge:" + nonce);
+}
+
+export async function setChallengeCookie(nonce: string) {
+  const jar = await cookies();
+  jar.set(CHALLENGE_COOKIE, nonce, { ...cookieOptions, maxAge: CHALLENGE_SECONDS });
+}
+
+export async function issueVerifiedSession() {
+  const config = credentials();
+  if (!config) throw new Error("Sign-in unavailable");
   const payload = Date.now() + "." + randomBytes(24).toString("base64url");
   const token = payload + "." + signature(config, payload);
   const jar = await cookies();
+  jar.set(CHALLENGE_COOKIE, "", { ...cookieOptions, maxAge: 0 });
   jar.set(COOKIE_NAME, token, { ...cookieOptions, maxAge: SESSION_AGE_SECONDS });
-  return true;
 }
 
 export function verifySessionToken(token: string | undefined) {
@@ -82,6 +104,7 @@ export async function isAdminAuthenticated() {
 
 export async function clearAdminSessionCookie() {
   const jar = await cookies();
+  jar.set(CHALLENGE_COOKIE, "", { ...cookieOptions, maxAge: 0 });
   jar.set(COOKIE_NAME, "", { ...cookieOptions, maxAge: 0 });
   jar.set("sb_admin_session", "", { ...cookieOptions, maxAge: 0 });
 }

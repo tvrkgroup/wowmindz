@@ -156,6 +156,7 @@
 .wm-access .wm-credential input { min-height: 54px; padding-right: 52px; border-radius: 12px; font-size: 1rem; }
 .wm-credential .wm-icon { position: absolute; right: 6px; }
 .wm-access .wm-btn { width: 100%; min-height: 52px; margin-top: 28px; font-size: 1rem; gap: 14px; }
+.wm-access .wm-passkey-back { width: 100%; margin-top: 14px; min-height: 44px; }
 
 /* Workspace */
 .wm-studio {

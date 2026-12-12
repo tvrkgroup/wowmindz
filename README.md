@@ -18,12 +18,34 @@ the WowMindz Vercel project, then redeploy. Use separate values for each environ
 - `ADMIN_SESSION_SECRET`: a separate random secret, at least 32 characters.
   Generate one locally with `openssl rand -hex 32`. Never commit it or put it in a public variable.
 
-Open `http://localhost:3000/admin` with `npm run dev` or `https://www.wowmindz.com/admin` in production.
+Use Node.js 20 or newer. Open `http://localhost:3000/admin` with `npm run dev` or
+`https://www.wowmindz.com/admin` in production. Production passkey ceremonies are
+restricted to this exact HTTPS origin, not deployment aliases.
 Missing settings disable sign-in, not the public site. There are no default passwords,
 alternate password lists, or shared auth secret fallbacks. Production requires HTTPS.
 Session cookies expire after two hours. Signing out clears the browser cookie;
 rotating the secret and redeploying invalidates all sessions on the new deployment.
 Protect older deployment URLs separately in Vercel.
+
+### Passkey enrollment and recovery
+
+The first successful password check starts passkey enrollment. Complete it immediately
+on a trusted device. Save the passkey in a password manager you can recover. Subsequent
+sign-ins require both the password and the registered passkey, with device verification.
+No admin session is issued after just the password. Only the latest challenge is
+valid, in the same browser, for two minutes.
+
+Production requires Firebase Realtime Database, including when content uses KV.
+Keep `/wmAdmin` and its ancestors private: no public read or write rules. Never use
+public client credentials for this store. The server stores a signed registration
+record and single-use challenge there, not the private key. Deleting the record
+reopens enrollment. Development uses an isolated in-memory record.
+
+Changing only the password keeps the passkey. For a lost passkey, the project owner
+must rotate **both** the production password and session secret in Vercel, redeploy,
+and register a replacement immediately. Changing the session secret starts a fresh
+passkey namespace. Keep previous deployments protected and do not roll back to
+deployments using old credentials.
 
 The application cooldown is per server instance. For distributed limits, also
 rate-limit POST requests to `/api/admin/login` at the hosting edge.
