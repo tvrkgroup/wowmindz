@@ -3,6 +3,7 @@ import { getSiteConfig } from "@/lib/site-config";
 import { getPrimaryNavigation, getFooterQuickLinks } from "@/config/page-registry";
 import { brandLogo } from "@/config/template-config";
 import { templateFooterHours } from "@/content/page-content";
+import { capabilities } from "@/content/home-content";
 import Arrow from "./Arrow";
 
 export default async function Footer() {
@@ -26,12 +27,15 @@ export default async function Footer() {
             <h4>Studio</h4>
             {links.map((link) => <Link key={link.key} href={link.href}>{link.label}</Link>)}
           </div>
-          <div>
-            <h4>LexaMent</h4>
-            <a href="https://lms.wowmindz.com/">Platform</a>
-            <a href="https://lms.wowmindz.com/edlexa">EdLexa</a>
-            <a href="https://lms.wowmindz.com/sign-in">Open workspace <Arrow direction="up-right" /></a>
-          </div>
+          {links.some((link) => link.key === "academics") && (
+            <div>
+              <h4>Services</h4>
+              {capabilities.map((item) => (
+                <Link key={item.anchor} href={`/services#${item.anchor}`}>{item.title}</Link>
+              ))}
+              <Link href="/services#management">Management platforms</Link>
+            </div>
+          )}
           <div>
             <h4>Working hours</h4>
             {templateFooterHours.hours.map((slot) => <p key={slot}>{slot}</p>)}

@@ -25,8 +25,7 @@ export const capabilities = [
   },
 ];
 
-export const featuredWork = [
+export const clientWork = [
   { title: "Prathipa", domain: "prathipa.com", type: "Brand website" },
   { title: "KTVR", domain: "ktvr.in", type: "Web development" },
-  { title: "LexaMent", domain: "lms.wowmindz.com", type: "Modular management platform" },
 ];

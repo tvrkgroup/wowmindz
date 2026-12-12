@@ -5,6 +5,7 @@ import "./globals.css";
 import { getSiteConfig } from "@/lib/site-config";
 import { SiteConfigProvider } from "@/components/SiteConfigProvider";
 import SurfaceMotion from "@/components/SurfaceMotion";
+import SectionFlow from "@/components/SectionFlow";
 import { getTemplateSiteIdentity } from "@/config/template-config";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -86,6 +87,7 @@ async function RootWithConfig({
         <SiteConfigProvider value={config}>
           <div className="site-shell">
             <SurfaceMotion />
+            <SectionFlow />
             {children}
           </div>
         </SiteConfigProvider>

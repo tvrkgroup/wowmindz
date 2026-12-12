@@ -1,8 +1,7 @@
 .section, .work, .end {
   padding-block: var(--space-section);
 }
-.section { border-top: 1px solid var(--line); }
-.heading, .end, .actions, .icons {
+.heading, .actions, .icons {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -16,12 +15,29 @@
   gap: 16px;
 }
 .tile {
-  background: linear-gradient(135deg, rgb(var(--brand-400-rgb) / 0.08), transparent 60%), var(--panel);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgb(var(--brand-400-rgb) / 0.095), transparent 65%), var(--panel);
   border: 1px solid var(--line);
   border-radius: 20px;
   padding: clamp(22px, 2vw, 32px);
   transition: transform 320ms ease, border-color 320ms, background-color 320ms;
 }
+.tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse 88% 56% at 18% 0%, rgb(var(--brand-400-rgb) / 0.16), transparent);
+  opacity: 0;
+  transition: opacity 450ms ease;
+}
+.tile:is(:hover, :focus-visible)::before { opacity: 1; }
+.icons svg:first-child { transition: transform 450ms var(--ease-out); }
+.tile:is(:hover, :focus-visible) .icons svg:first-child { transform: translateY(-3px) rotate(-5deg); }
+.tile:is(:hover, :focus-visible) .icons svg:last-child,
+.workLink:is(:hover, :focus-visible) svg { transform: translate(3px, -3px); color: var(--brand-700); }
 .icons {
   color: var(--brand-700);
   margin-bottom: clamp(35px, 4.3vw, 66px);
@@ -39,7 +55,6 @@ a.tile:hover, a.tile:focus-visible {
   transform: translateY(-5px);
 }
 .work {
-  border-top: 1px solid var(--line);
   display: grid;
   grid-template-columns: 0.8fr 1.2fr;
   gap: 36px;
@@ -57,24 +72,45 @@ a.tile:hover, a.tile:focus-visible {
 .workLink svg { color: var(--brand-700); }
 .workLink h3 { transition: color 240ms; }
 .workLink:hover h3 { color: var(--brand-700); }
-.platform {
+.invitation {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
   border: 1px solid var(--line);
   border-radius: 28px;
-  padding: clamp(30px, 5.5vw, 84px);
-  background: linear-gradient(90deg, #050d1c, #050d1c88 42%, transparent 70%),
-    url("/images/layers.webp") 72% center / cover no-repeat;
+  padding: clamp(36px, 6vw, 90px);
+  background: var(--panel);
 }
-.platform h2 { font-size: clamp(3.1rem, 6vw, 6.25rem); }
-.platform h2 + p {
-  max-width: min(43%, 430px);
-  margin-block: 24px 32px;
-  line-height: 1.8;
+.landscape {
+  position: absolute;
+  z-index: -1;
+  inset: -32px 0;
+  background: linear-gradient(90deg, #020a18, #020a18b8 44%, transparent 76%),
+    url("/images/studio.webp") 65% center / cover no-repeat;
+}
+.invitation h2 {
+  max-width: 12ch;
+  font-size: clamp(3rem, 5vw, 5.25rem);
+  margin-block: 18px 32px;
 }
 .actions { justify-content: flex-start; flex-wrap: wrap; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .invitation { view-timeline-name: --invitation; }
+    .landscape {
+      animation: float-in linear both;
+      animation-timeline: --invitation;
+      animation-range: entry 0% exit 100%;
+    }
+    @keyframes float-in {
+      from { translate: 0 -24px; scale: 1.055; }
+      to { translate: 0 24px; scale: 1; }
+    }
+  }
+}
 @media (max-width: 1000px) {
   .tiles { grid-template-columns: repeat(2, 1fr); }
-  .work, .end { display: grid; grid-template-columns: 1fr; }
-  .platform { background-position: 63% center; }
+  .work { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   .heading { align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
@@ -86,12 +122,14 @@ a.tile:hover, a.tile:focus-visible {
   .workLink { padding-block: 19px; grid-template-columns: 1fr auto; gap: 6px; }
   .workLink span { grid-column: 1; }
   .workLink svg { grid-area: 1 / 2 / 3; }
-  .platform {
-    padding: 28px 22px clamp(225px, 54vw, 335px);
-    background: linear-gradient(#050d1c, #050d1c 52%, transparent 68%),
-      url("/images/layers.webp") 92% bottom / auto 50% no-repeat;
-    background-color: #050d1c;
+  .invitation { padding: 30px 22px clamp(210px, 54vw, 335px); }
+  .invitation h2 { font-size: clamp(2rem, 9vw, 3.3rem); }
+  .landscape {
+    background: linear-gradient(#020a18, #020a18 50%, transparent 76%),
+      url("/images/studio.webp") 82% bottom / auto 50% no-repeat;
+    background-color: #020a18;
   }
-  .platform h2 + p { max-width: none; margin-block: 16px 20px; }
   .actions { gap: 12px; }
+  .actions a { font-size: 0.87rem; }
+  .actions a:first-child { padding-inline: 16px; gap: 10px; }
 }

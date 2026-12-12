@@ -7,32 +7,26 @@ import { useSiteConfig } from "./SiteConfigProvider";
 import Arrow from "./Arrow";
 import styles from "./StudioHero.module.css";
 
-const platform = "https://lms.wowmindz.com/";
-
 export default function StudioHero() {
   const config = useSiteConfig();
-  const { enableAcademicsPage: services, enableAboutPage: about } = getTemplateFeatureFlags(config);
+  const { enableAcademicsPage: services } = getTemplateFeatureFlags(config);
   const [current, setCurrent] = useState(0);
   const slides = [
     {
       label: "Digital product studio",
       title: config.tagline,
       image: "summit",
-      description: "We design and build websites, apps and management platforms that make everyday work simpler.",
+      description: "We build websites, apps and tools that help businesses reach customers and simplify everyday work.",
       link: services ? "/services" : "#capabilities",
       action: "Explore Services",
-      secondary: platform,
-      secondaryAction: "Explore LexaMent",
     },
     {
-      label: "LexaMent by WowMindz",
-      title: "Manage. Teach. Assess.",
+      label: "Apps & automation",
+      title: "Connect. Build. Scale.",
       image: "layers",
-      description: "Meet EdLexa, the education division of LexaMent. Build courses and run assessments in one workspace.",
-      action: "Explore LexaMent",
-      link: platform,
-      secondaryAction: "Discover EdLexa",
-      secondary: platform + "edlexa",
+      description: "We connect the tools your team already uses and build custom apps for the gaps between them.",
+      action: "Explore Automation",
+      link: services ? "/services#automation" : "#capabilities",
     },
     {
       label: "Inside WowMindz",
@@ -41,8 +35,6 @@ export default function StudioHero() {
       description: "From a first sketch to a live website, see how we turn a business idea into a digital experience.",
       action: services ? "Selected Work" : "Our Approach",
       link: services ? "/services#selected-work" : "#capabilities",
-      secondaryAction: about ? "About Us" : "Email Us",
-      secondary: about ? "/about" : "mailto:" + config.contactEmail,
     },
   ];
   const slide = slides[current];
@@ -68,10 +60,7 @@ export default function StudioHero() {
             <p className={styles.description}>{slide.description}</p>
             <div className={styles.actions}>
               <Link href={slide.link} className="button">
-                {slide.action} <Arrow direction={slide.link.startsWith("https") ? "up-right" : "right"} />
-              </Link>
-              <Link href={slide.secondary} className="button secondary">
-                {slide.secondaryAction} <Arrow direction="up-right" />
+                {slide.action} <Arrow />
               </Link>
             </div>
           </div>
@@ -86,7 +75,7 @@ export default function StudioHero() {
             </div>
             <span>0{slides.length}</span>
           </div>
-          <a href="#capabilities" className={styles.scroll} aria-label="Scroll to explore">
+          <a href="#capabilities" className={styles.scroll} aria-label="Scroll to explore" data-flow-start>
             <span>Scroll to explore</span> <Arrow direction="down" />
           </a>
         </div>

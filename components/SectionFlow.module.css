@@ -1,0 +1,26 @@
+.flow {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.flow path { stroke: rgb(var(--brand-700-rgb) / 0.16); }
+.flow use {
+  stroke: rgb(var(--brand-400-rgb) / 0.78);
+  stroke-width: 1.5;
+  stroke-dasharray: 110 100000;
+}
+.flow circle {
+  fill: #f6fcff;
+  stroke: rgb(var(--brand-400-rgb) / 0.35);
+  stroke-width: 5;
+  filter: drop-shadow(0 0 6px var(--brand-400));
+}
+@media (prefers-reduced-motion: reduce), print {
+  .flow { display: none; }
+}

@@ -16,7 +16,7 @@ export default async function ContactPage() {
         <section>
           <p className="eyebrow">Contact us</p>
           <h1>Let&apos;s talk.</h1>
-          <p>Planning a website, exploring LexaMent or looking to automate a workflow? Tell us what you have in mind.</p>
+          <p>Planning a website, building an app or looking to automate a workflow? Tell us what you have in mind.</p>
           <div className="contact-methods">
             <a href={`mailto:${config.contactEmail}`}>{config.contactEmail} <Arrow direction="up-right" /></a>
             <a href={`tel:${config.contactPhone.replace(/[^\d+]/g, "")}`}>{config.contactPhone} <Arrow direction="up-right" /></a>

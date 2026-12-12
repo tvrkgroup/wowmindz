@@ -9,17 +9,26 @@ export default function SurfaceMotion() {
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const surfaces = document.querySelectorAll<HTMLElement>(
-      ".card, .info-card, .projects-card, .article-preview-card, [data-interactive-surface]",
+      ".card, .info-card, .projects-card, .article-preview-card, [data-interactive-surface], [data-reveal], [data-flow] h2, .footer-grid > div, .article-content, .contact-methods, .article-hero-image",
     );
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          (entry.target as HTMLElement).dataset.inView = String(
-            entry.isIntersecting,
+          const element = entry.target as HTMLElement;
+          element.dataset.inView = String(entry.isIntersecting);
+          if (!entry.isIntersecting || element.dataset.entered) return;
+          element.dataset.entered = "true";
+          if (reducedMotion.matches || pathname.startsWith("/admin") || element.matches(":focus-within")) return;
+          const index = Array.from(element.parentElement?.children ?? []).indexOf(element);
+          element.animate(
+            [
+              { opacity: 0.55, translate: "0 20px" },
+              { opacity: 1, translate: "0 0" },
+            ],
+            { duration: 650, delay: Math.min(index, 3) * 65, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" },
           );
         });
       },
-      { rootMargin: "-10% 0px -15% 0px", threshold: 0.2 },
     );
     surfaces.forEach((surface) => observer.observe(surface));
 
@@ -72,6 +81,7 @@ export default function SurfaceMotion() {
       observer.disconnect();
       surfaces.forEach((surface) => {
         delete surface.dataset.inView;
+        delete surface.dataset.entered;
       });
       document.removeEventListener("click", onAnchorClick);
       currentAnimation?.cancel();

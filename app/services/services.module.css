@@ -258,9 +258,6 @@
 .roadmap article:focus-within {
   background-color: rgb(var(--brand-600-rgb) / 0.035);
 }
-.serviceSection + .serviceSection {
-  border-top: 1px solid var(--line);
-}
 .sectionHeading {
   display: flex;
   justify-content: space-between;

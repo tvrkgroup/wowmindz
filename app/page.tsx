@@ -5,7 +5,7 @@ import Arrow from "@/components/Arrow";
 import StudioHero from "@/components/StudioHero";
 import { getSiteConfig } from "@/lib/site-config";
 import { enforcePageVisibility } from "@/lib/page-visibility";
-import { capabilities, featuredWork } from "@/content/home-content";
+import { capabilities, clientWork } from "@/content/home-content";
 import { getTemplateFeatureFlags } from "@/config/template-config";
 import styles from "./home.module.css";
 
@@ -20,7 +20,7 @@ export default async function Home() {
       <Nav />
       <main>
         <StudioHero />
-        <section id="capabilities" className={`container ${styles.section}`}>
+        <section id="capabilities" data-flow className={`container ${styles.section}`}>
           <div className={styles.heading}>
             <div>
               <p className="eyebrow">Our capabilities</p>
@@ -40,21 +40,21 @@ export default async function Home() {
                 <h3>{item.title}</h3><p>{item.description}</p>
               </>;
               return services ? (
-                <Link key={item.anchor} className={styles.tile} href={`/services#${item.anchor}`}>{body}</Link>
-              ) : <article key={item.anchor} className={styles.tile}>{body}</article>;
+                <Link key={item.anchor} data-reveal className={styles.tile} href={`/services#${item.anchor}`}>{body}</Link>
+              ) : <article key={item.anchor} data-reveal className={styles.tile}>{body}</article>;
             })}
           </div>
         </section>
         {services && (
-          <section className={`container ${styles.work}`}>
+          <section data-flow className={`container ${styles.work}`}>
             <div>
               <p className="eyebrow">Selected work</p>
               <h2>Out in the world</h2>
               <Link className="text-link" href="/services#selected-work">View project details <Arrow /></Link>
             </div>
             <div>
-              {featuredWork.map((project) => (
-                <a key={project.domain} className={styles.workLink} href={`https://${project.domain}/`}
+              {clientWork.map((project) => (
+                <a key={project.domain} data-reveal className={styles.workLink} href={`https://${project.domain}/`}
                   target="_blank" rel="noopener noreferrer">
                   <h3>{project.title}</h3><span>{project.type}</span><Arrow direction="up-right" />
                 </a>
@@ -62,25 +62,17 @@ export default async function Home() {
             </div>
           </section>
         )}
-        <section className={`container ${styles.platform}`}>
-          <p className="eyebrow">Our platform</p>
-          <h2>LexaMent</h2>
-          <p>One modular management platform. Start with EdLexa to create courses, run assessments and track learner progress.</p>
-          <div className={styles.actions}>
-            <a className="button" href="https://lms.wowmindz.com/">Explore LexaMent <Arrow direction="up-right" /></a>
-            {services && <Link className="text-link" href="/services#management">See all divisions <Arrow /></Link>}
-          </div>
-        </section>
-        <section className={`container ${styles.end}`}>
-          <div>
+        <section data-flow className={`container ${styles.end}`}>
+          <div className={styles.invitation}>
+            <div className={styles.landscape} aria-hidden="true" />
             <p className="eyebrow">Work with us</p>
             <h2>What are you building?</h2>
-          </div>
-          <div className={styles.actions}>
-            {about && <Link className="text-link" href="/about">About the studio <Arrow /></Link>}
-            <Link className="button secondary" href={contact ? "/contact" : `mailto:${config.contactEmail}`}>
-              Start a conversation <Arrow direction="up-right" />
-            </Link>
+            <div className={styles.actions}>
+              <Link className="button" href={contact ? "/contact" : `mailto:${config.contactEmail}`}>
+                Start a conversation <Arrow direction="up-right" />
+              </Link>
+              {about && <Link className="text-link" href="/about">About the studio <Arrow /></Link>}
+            </div>
           </div>
         </section>
       </main>

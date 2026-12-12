@@ -25,11 +25,11 @@ export default async function AboutPage() {
             <p className="eyebrow">About {config.schoolNameShort}</p>
             <h1>A studio for digital products.</h1>
             <p>{config.schoolName} is a remote-first technology studio based in Coimbatore, India.
-              We build websites and apps for businesses and develop our own management platform, LexaMent.</p>
+              We design websites, build apps and automate everyday work for businesses.</p>
             {flags.enableAcademicsPage && <Link href="/services" className="button">Explore Services <Arrow /></Link>}
           </div>
         </section>
-        <section className="container section">
+        <section className="container section" data-flow>
           <p className="eyebrow">Our approach</p>
           <h2>How we work</h2>
           <div className="grid grid-3 process">

@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { brandLogo } from "@/config/template-config";
-import { capabilities, featuredWork as featured } from "@/content/home-content";
+import { capabilities, clientWork } from "@/content/home-content";
 import Arrow from "@/components/Arrow";
 import styles from "./services.module.css";
 
@@ -14,6 +14,11 @@ export const metadata: Metadata = {
   description:
     "Website development and LexaMent, the modular management platform from WowMindz. Explore EdLexa today, with MedLexa and BldLexa coming soon.",
 };
+
+const featured = [
+  ...clientWork,
+  { title: "LexaMent", domain: "lms.wowmindz.com", type: "Modular management platform" },
+];
 
 const products = [
   {
@@ -139,6 +144,7 @@ export default async function ServicesPage() {
 
         <section
           id="websites"
+          data-flow
           className={`container ${styles.serviceSection}`}
           aria-labelledby="web-title"
         >
@@ -193,6 +199,7 @@ export default async function ServicesPage() {
 
         <section
           id="selected-work"
+          data-flow
           className={`container ${styles.serviceSection}`}
           aria-labelledby="work-title"
         >
@@ -282,6 +289,7 @@ export default async function ServicesPage() {
 
         <section
           id="management"
+          data-flow
           className={`container ${styles.serviceSection}`}
           aria-labelledby="lms-title"
         >
@@ -360,6 +368,7 @@ export default async function ServicesPage() {
 
         <section
           id="next"
+          data-flow
           className={`container ${styles.serviceSection}`}
           aria-labelledby="next-title"
         >
