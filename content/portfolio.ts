@@ -59,10 +59,12 @@ export function pendingProject(project: SiteProject) {
   return selectedWork.find((item) => item.domain && matches(item, project));
 }
 
+export function excludedFromPortfolio(project: SiteProject) {
+  return /wowmyspace/i.test([project.website, project.title, project.slug].join(" "));
+}
+
 export function portfolio(projects: SiteProject[]) {
-  const published = projects.filter((project) =>
-    project.status === "published" && !/wowmyspace/i.test([project.website, project.title, project.slug].join(" "))
-  );
+  const published = projects.filter(project => project.status === "published" && !excludedFromPortfolio(project));
   const featured: PortfolioItem[] = selectedWork.map((item) => {
     const project = published.find((entry) => matches(item, entry));
     return {

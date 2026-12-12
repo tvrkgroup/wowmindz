@@ -1,18 +1,20 @@
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
+import type { Metadata } from "next";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminLogin from "@/components/admin/AdminLogin";
-import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { getAuthenticatedAdminUsername } from "@/lib/admin-auth";
 import { getSiteConfig } from "@/lib/site-config";
+import "./admin.css";
+
+export const metadata: Metadata = {
+  title: "Studio Admin | WowMindz",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminPage() {
-  const authenticated = await isAdminAuthenticated();
-
+  const username = await getAuthenticatedAdminUsername();
   return (
-    <div>
-      <Nav />
-      {authenticated ? <AdminDashboard initialConfig={await getSiteConfig()} /> : <AdminLogin />}
-      <Footer />
+    <div className="wm-admin">
+      {username ? <AdminDashboard username={username} initialConfig={await getSiteConfig()} /> : <AdminLogin />}
     </div>
   );
 }
