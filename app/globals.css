@@ -1249,11 +1249,58 @@ footer svg { width: 16px; }
 .inquiry-form [hidden] { display: none; }
 .inquiry-verification {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  align-items: center;
+  gap: 16px;
   min-width: 0;
-  line-height: 0;
+  padding: 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
 }
-/* Keep the idle widget measurable for sizing without reserving an empty grid row. */
-.inquiry-verification[data-interactive="false"] { position: absolute; inset-inline: 0; }
+/* Keep the same slot width during background checks without taking up a form row. */
+.inquiry-verification[data-interactive="false"] {
+  position: absolute;
+  inset-inline: 0;
+  padding-block: 0;
+  row-gap: 0;
+  border-block-width: 0;
+}
+.inquiry-verification[data-interactive="true"] {
+  border-color: var(--line);
+  background: linear-gradient(115deg, var(--glass-bg-strong), transparent 80%), #0209148a;
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.035);
+}
+.inquiry-verification:focus-within { border-color: var(--brand-400); }
+.verification-intro {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  line-height: 1.45;
+}
+.verification-intro svg { flex: none; color: var(--brand-700); }
+.verification-intro strong { font: 600 0.95rem/1.45 var(--font-display); }
+.verification-intro span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.82rem; }
+.verification-slot { min-width: 0; text-align: center; line-height: 0; }
+@container (max-width: 560px) {
+  .inquiry-verification { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+@container (max-width: 333px) {
+  .verification-intro { justify-content: center; }
+}
+/* Use the card's side padding for the horizontal challenge on smaller phones. */
+@container (min-width: 270px) and (max-width: 333px) {
+  .inquiry-verification {
+    margin-inline: -24px;
+    padding-inline: 8px;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  .verification-slot { width: 300px; justify-self: center; }
+}
+@container (max-width: 255px) {
+  .verification-intro { flex-direction: column; gap: 6px; text-align: center; }
+}
 .inquiry-form [role="alert"] button { color: var(--brand-700); text-decoration: underline; }
 .inquiry-form p:empty { display: none; }
 .inquiry-form [role="status"]:not(:empty) {

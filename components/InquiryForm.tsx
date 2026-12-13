@@ -35,13 +35,25 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [interactive, setInteractive] = useState(false);
+  const [widgetSize, setWidgetSize] = useState<"compact" | "flexible">();
   const [turnstileToken, setToken] = useState("");
   const widget = useRef<HTMLDivElement>(null);
   const resetVerification = useRef<() => void>();
   const trap = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!siteKey || !ready || !widget.current) return;
+    const slot = widget.current;
+    if (!siteKey || !slot) return;
+    // Turnstile's flexible widget has a 300px minimum, even on narrow devices.
+    const measure = () => setWidgetSize(slot.clientWidth < 300 ? "compact" : "flexible");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [siteKey]);
+
+  useEffect(() => {
+    if (!siteKey || !ready || !widget.current || !widgetSize) return;
     const api = (window as Window & { turnstile?: Turnstile }).turnstile;
     if (!api) {
       setFailed(true);
@@ -55,9 +67,9 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
         action: "inquiry",
         theme: "dark",
         appearance: "interaction-only",
-        size: widget.current.clientWidth < 300 ? "compact" : "flexible",
+        size: widgetSize,
         "response-field": false,
-        "before-interactive-callback": () => setInteractive(true),
+        "before-interactive-callback": () => { clear(); setFailed(false); setInteractive(true); },
         "after-interactive-callback": () => setInteractive(false),
         callback: token => { setInteractive(false); setFailed(false); setToken(token); },
         "expired-callback": clear,
@@ -71,13 +83,15 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
         api.reset(id);
       };
       return () => {
+        clear();
+        setInteractive(false);
         resetVerification.current = undefined;
         api.remove(id);
       };
     } catch {
       fail();
     }
-  }, [ready, siteKey]);
+  }, [ready, siteKey, widgetSize]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,7 +165,26 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
         <>
           <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
             onReady={() => setReady(true)} onError={() => setFailed(true)} />
-          <div className="inquiry-verification" data-interactive={interactive} ref={widget} />
+          <div className="inquiry-verification" data-interactive={interactive}
+            role={interactive ? "group" : undefined} aria-label={interactive ? "Security check" : undefined}>
+            <div className="verification-intro" aria-live="polite">
+              {interactive && (
+                <>
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 2 3.8 5.4v5.2c0 5.3 3.4 9 8.2 11.4 4.8-2.4 8.2-6.1 8.2-11.4V5.4L12 2Z" />
+                    <circle cx="12" cy="10.5" r="1.6" />
+                    <path d="M12 12.1V15" />
+                  </svg>
+                  <div>
+                    <strong>Security check</strong>
+                    <span>Check the box to continue.</span>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="verification-slot" ref={widget} />
+          </div>
         </>
       )}
       {(!siteKey || failed) && (
