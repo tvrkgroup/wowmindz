@@ -883,6 +883,12 @@ footer svg { width: 16px; }
   margin: 24px 0 32px;
   line-height: 1.8;
 }
+.studio-founder {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.studio-founder:hover { color: var(--brand-700); }
 .process { margin-block: 40px 30px; }
 .process span { color: var(--brand-700); font-size: 0.88rem; margin-bottom: 12px; }
 .process h3 { font-size: clamp(1.9rem, 3vw, 3rem); }

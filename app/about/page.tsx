@@ -24,8 +24,12 @@ export default async function AboutPage() {
           <div>
             <p className="eyebrow">About {config.schoolNameShort}</p>
             <h1>A studio for digital products.</h1>
-            <p>{config.schoolName} is a remote-first technology studio based in Coimbatore, India.
-              We design websites, build apps and automate everyday work for businesses.</p>
+            <p>
+              <a className="studio-founder" href="https://thrivikram.in/">Thrivikram R Krishnaa</a>{" "}
+              founded {config.schoolName}, a remote-first studio based in Coimbatore, India.
+              He develops LexaMent, our suite of management tools. We also design websites,
+              build apps and automate everyday work for businesses.
+            </p>
             {flags.enableAcademicsPage && <Link href="/services" className="button">Explore Services <Arrow /></Link>}
           </div>
         </section>
