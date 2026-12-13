@@ -1244,6 +1244,10 @@ footer svg { width: 16px; }
 .inquiry-form textarea { min-height: 126px; resize: vertical; }
 .inquiry-form label:has(textarea), .inquiry-form p, .inquiry-form .button { grid-column: 1 / -1; }
 .inquiry-form .button { min-width: min(100%, 12rem); }
+.inquiry-form .button:disabled { opacity: .65; cursor: not-allowed; }
+.inquiry-form [hidden] { display: none; }
+.inquiry-verification { grid-column: 1 / -1; min-width: 0; min-height: 65px; }
+.inquiry-form [role="alert"] button { color: var(--brand-700); text-decoration: underline; }
 .inquiry-form p:empty { display: none; }
 .inquiry-form [role="status"]:not(:empty) {
   padding: 12px 16px;

@@ -41,7 +41,22 @@ Production login is restricted to the canonical HTTPS host, not deployment alias
 The built-in cooldown is per server instance. For distributed limits, rate-limit
 POST requests to `/api/admin/login` at the hosting edge.
 
-Run the offline regression suite with `npm run build && NODE_ENV=production node --test tests/admin-auth.test.mjs`.
+Run the offline regression suites with `npm run build && NODE_ENV=production node --test tests/*.test.mjs`.
+
+## Contact form
+
+Use a managed Cloudflare Turnstile widget restricted to `www.wowmindz.com`.
+Set `TURNSTILE_SITE_KEY` and sensitive `TURNSTILE_SECRET_KEY` for Production and
+redeploy. Only the site key goes to the browser. In local `npm run dev`, leave
+both unset to use Cloudflare's test pair. Use local storage and no mail credentials
+when testing. Production requires real keys, the canonical origin and a successful
+Siteverify response for the `inquiry` action before writing or notifying.
+
+Keep the two Vercel Firewall rules for `POST /api/inquiry` when moving projects:
+limit each IP to five requests per 60-second window (HTTP 429), and deny hosts
+other than `www.wowmindz.com`. The inbox also rejects duplicate messages and
+limits a phone number to three accepted messages in a rolling 15 minutes.
+Firebase uses conditional writes to recheck the limit on concurrent updates.
 
 ## Vercel production setup
 

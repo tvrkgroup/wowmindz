@@ -87,26 +87,35 @@ async function writeInquiriesToKv(next: InquiryItem[]) {
   await kvFetch(`/set/${encodeURIComponent(KV_KEY)}/${payload}`);
 }
 
-async function readInquiriesFromFirebase(): Promise<InquiryItem[]> {
-  if (!hasFirebaseConfig()) return [];
+function firebaseUrl() {
   const { base, secret } = resolveFirebaseCredentials();
-  const response = await fetch(`${base.replace(/\/$/, "")}/${FIREBASE_KEY}.json?auth=${secret}`, {
+  const url = new URL(`${base.replace(/\/$/, "")}/${FIREBASE_KEY}.json`);
+  url.searchParams.set("auth", secret);
+  return url.toString();
+}
+
+async function readInquiriesFromFirebase() {
+  const response = await fetch(firebaseUrl(), {
+    headers: { "X-Firebase-ETag": "true" },
     cache: "no-store",
+    redirect: "error",
   });
   if (!response.ok) throw new Error(`Firebase read failed: ${response.status}`);
   const payload = (await response.json()) as Partial<InquiryItem>[] | null;
-  return Array.isArray(payload) ? payload.map(normalizeInquiry) : [];
+  if (payload !== null && !Array.isArray(payload)) throw new Error("Unexpected inbox format");
+  return { items: (payload ?? []).map(normalizeInquiry), etag: response.headers.get("etag") };
 }
 
-async function writeInquiriesToFirebase(next: InquiryItem[]) {
-  if (!hasFirebaseConfig()) return;
-  const { base, secret } = resolveFirebaseCredentials();
-  const response = await fetch(`${base.replace(/\/$/, "")}/${FIREBASE_KEY}.json?auth=${secret}`, {
+async function writeInquiriesToFirebase(next: InquiryItem[], etag: string) {
+  const response = await fetch(firebaseUrl(), {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "If-Match": etag },
+    redirect: "error",
     body: JSON.stringify(next),
   });
+  if (response.status === 412) return false;
   if (!response.ok) throw new Error(`Firebase write failed: ${response.status}`);
+  return true;
 }
 
 export function getInquiryStorageMode(): "firebase" | "kv" | "file" | "unconfigured" {
@@ -118,30 +127,50 @@ export function getInquiryStorageMode(): "firebase" | "kv" | "file" | "unconfigu
 
 export async function listInquiries(): Promise<InquiryItem[]> {
   const mode = getInquiryStorageMode();
-  if (mode === "firebase") return readInquiriesFromFirebase();
+  if (mode === "firebase") return (await readInquiriesFromFirebase()).items;
   if (mode === "kv") return readInquiriesFromKv();
   if (mode === "file") return readInquiriesLocal();
   return [];
 }
 
-export async function addInquiry(item: InquiryItem) {
+const phoneKey = (phone: string) => phone.replace(/\D/g, "").replace(/^(?:0091|91|0)(?=\d{10}$)/, "");
+const messageKey = (message: string) => message.replace(/\s+/g, " ").trim().toLowerCase();
+
+// Reuse the existing inbox as a rolling window without retaining visitor IPs.
+function retrySeconds(items: InquiryItem[], item: InquiryItem) {
+  const now = Date.now();
+  const phone = phoneKey(item.phone);
+  const message = messageKey(item.message);
+  const recent = items.filter(entry =>
+    Date.parse(entry.createdAt) + 900_000 > now && phoneKey(entry.phone) === phone
+  ).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const duplicate = recent.find(entry => messageKey(entry.message) === message);
+  const blockedBy = [duplicate, recent[2]].filter(Boolean) as InquiryItem[];
+  return Math.max(0, ...blockedBy.map(entry => Math.ceil((Date.parse(entry.createdAt) + 900_000 - now) / 1000)));
+}
+
+export async function addInquiry(item: InquiryItem): Promise<number> {
   const mode = getInquiryStorageMode();
   if (mode === "unconfigured") {
     throw new Error(formatStorageDiagnosisError("Inquiry storage is not configured."));
   }
 
-  const existing = await listInquiries();
-  existing.unshift(item);
-
   if (mode === "firebase") {
-    await writeInquiriesToFirebase(existing);
-    return;
+    // If another request won the write, recheck the limits against its new snapshot.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { items, etag } = await readInquiriesFromFirebase();
+      if (!etag) throw new Error("Missing Firebase ETag");
+      const retry = retrySeconds(items, item);
+      if (retry) return retry;
+      if (await writeInquiriesToFirebase([item, ...items], etag)) return 0;
+    }
+    throw new Error("Inbox is busy");
   }
 
-  if (mode === "kv") {
-    await writeInquiriesToKv(existing);
-    return;
-  }
-
-  await writeInquiriesLocal(existing);
+  const existing = await listInquiries();
+  const retry = retrySeconds(existing, item);
+  if (retry) return retry;
+  if (mode === "kv") await writeInquiriesToKv([item, ...existing]);
+  else await writeInquiriesLocal([item, ...existing]);
+  return 0;
 }

@@ -66,6 +66,7 @@ export async function sendInquiryNotification(item: InquiryItem): Promise<MailRe
   const email = buildInquiryEmail(item);
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(7000),
     headers: {
       Authorization: `Bearer ${resendApiKey}`,
       "Content-Type": "application/json",
@@ -81,8 +82,7 @@ export async function sendInquiryNotification(item: InquiryItem): Promise<MailRe
   });
 
   if (!response.ok) {
-    const payload = (await response.text()).slice(0, 240);
-    return { sent: false, reason: `Email API failed (${response.status}): ${payload}` };
+    return { sent: false, reason: `Email API failed (${response.status})` };
   }
 
   return { sent: true };

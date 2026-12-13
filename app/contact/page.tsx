@@ -1,6 +1,7 @@
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import InquiryForm from "@/components/InquiryForm";
+import { inquirySiteKey } from "@/lib/inquiry-protection";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { contactPageContent } from "@/content/page-content";
 import { getSiteConfig } from "@/lib/site-config";
@@ -35,7 +36,7 @@ export default async function ContactPage() {
         </section>
         <section className="card contact-form-card">
           <h2>Send a message</h2>
-          <InquiryForm />
+          <InquiryForm siteKey={inquirySiteKey()} />
         </section>
       </main>
       <Footer />
