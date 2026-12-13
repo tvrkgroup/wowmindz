@@ -7,6 +7,7 @@ import { SiteConfigProvider } from "@/components/SiteConfigProvider";
 import SurfaceMotion from "@/components/SurfaceMotion";
 import SectionFlow from "@/components/SectionFlow";
 import { getTemplateSiteIdentity } from "@/config/template-config";
+import { publicLogo } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const config = await getSiteConfig();
@@ -15,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: site.siteName,
     description: `${site.siteName} — ${site.tagline}`,
     icons: {
-      icon: site.logo,
-      apple: site.logo,
+      icon: publicLogo(site.logo, 96),
+      apple: publicLogo(site.logo, 180),
     },
   };
 }

@@ -78,7 +78,7 @@ export default async function Home() {
               <Link className="button" href={contact ? "/contact" : `mailto:${config.contactEmail}`}>
                 Start a conversation <Arrow direction="up-right" />
               </Link>
-              {about && <Link className="text-link" href="/about">About the studio <Arrow /></Link>}
+              {about && <Link className="text-link" href="/about#company">Company profile <Arrow /></Link>}
             </div>
           </div>
         </section>

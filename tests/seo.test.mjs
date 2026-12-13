@@ -105,3 +105,38 @@ test("sitemap contains unique public pages that are indexable and self-canonical
     assert.notEqual(title, home.title, path + " repeats the homepage title");
   }
 });
+
+test("company card and homepage share one identity and link the same official profiles", async () => {
+  const { doc } = await page("/about");
+  const graph = (d) => JSON.parse(d.querySelector('script[type="application/ld+json"]').rawText)["@graph"];
+  const studio = (d) => graph(d).find(n => n["@id"] === origin + "/#organization");
+  const company = studio(doc);
+  assert.deepEqual(company, studio(home.doc));
+  assert.ok(company["@type"].includes("OnlineBusiness"));
+  assert.equal(graph(doc).find(n => n["@type"] === "AboutPage").mainEntity["@id"], company["@id"]);
+  const card = doc.querySelector("#company");
+  assert.ok(card.text.includes(brand));
+  assert.ok(card.text.includes(company.founder.name));
+  assert.ok(card.text.includes(company.foundingDate));
+  const urls = card.querySelectorAll("a").map(a => a.getAttribute("href"));
+  assert.ok(urls.includes(company.founder.url));
+  for (const url of company.sameAs) assert.ok(urls.includes(url), url);
+  assert.ok(home.doc.querySelector('a[href="/about#company"]'));
+});
+
+test("logo, site icons and company share image have the advertised PNG dimensions", async () => {
+  const head = home.doc;
+  const assets = [
+    [head.querySelector('link[rel="icon"]').getAttribute("href"), 96, 96],
+    [head.querySelector('link[rel="apple-touch-icon"]').getAttribute("href"), 180, 180],
+    [JSON.parse(head.querySelector('script[type="application/ld+json"]').rawText)["@graph"][0].logo, 512, 512],
+    [head.querySelector('meta[property="og:image"]').getAttribute("content"), 1200, 630],
+  ];
+  for (const [url, width, height] of assets) {
+    const result = await fetchLocal(base + new URL(url, origin).pathname);
+    assert.equal(result.status, 200, url);
+    assert.equal(result.headers.get("content-type"), "image/png");
+    const png = Buffer.from(await result.arrayBuffer());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], url);
+  }
+});
