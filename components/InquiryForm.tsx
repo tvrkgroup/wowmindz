@@ -9,10 +9,13 @@ interface Turnstile {
   render: (element: HTMLElement, options: {
     sitekey: string;
     theme: "dark";
+    appearance: "interaction-only";
     size: "compact" | "flexible";
     action: string;
     "response-field": boolean;
     callback: (token: string) => void;
+    "before-interactive-callback": () => void;
+    "after-interactive-callback": () => void;
     "error-callback": () => void;
     "expired-callback": () => void;
     "timeout-callback": () => void;
@@ -31,6 +34,7 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const [turnstileToken, setToken] = useState("");
   const widget = useRef<HTMLDivElement>(null);
   const resetVerification = useRef<() => void>();
@@ -44,21 +48,25 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
       return;
     }
     const clear = () => setToken("");
-    const fail = () => { clear(); setFailed(true); };
+    const fail = () => { clear(); setInteractive(false); setFailed(true); };
     try {
       const id = api.render(widget.current, {
         sitekey: siteKey,
         action: "inquiry",
         theme: "dark",
+        appearance: "interaction-only",
         size: widget.current.clientWidth < 300 ? "compact" : "flexible",
         "response-field": false,
-        callback: token => { setFailed(false); setToken(token); },
+        "before-interactive-callback": () => setInteractive(true),
+        "after-interactive-callback": () => setInteractive(false),
+        callback: token => { setInteractive(false); setFailed(false); setToken(token); },
         "expired-callback": clear,
         "timeout-callback": fail,
         "error-callback": fail,
       });
       resetVerification.current = () => {
         clear();
+        setInteractive(false);
         setFailed(false);
         api.reset(id);
       };
@@ -143,7 +151,7 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
         <>
           <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
             onReady={() => setReady(true)} onError={() => setFailed(true)} />
-          <div className="inquiry-verification" ref={widget} />
+          <div className="inquiry-verification" data-interactive={interactive} ref={widget} />
         </>
       )}
       {(!siteKey || failed) && (

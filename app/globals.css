@@ -1195,6 +1195,7 @@ footer svg { width: 16px; }
 .contact-form-card { container-type: inline-size; min-width: 0; }
 .contact-layout .inquiry-form {
   --field-inset: 16px;
+  position: relative;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
@@ -1246,7 +1247,13 @@ footer svg { width: 16px; }
 .inquiry-form .button { min-width: min(100%, 12rem); }
 .inquiry-form .button:disabled { opacity: .65; cursor: not-allowed; }
 .inquiry-form [hidden] { display: none; }
-.inquiry-verification { grid-column: 1 / -1; min-width: 0; min-height: 65px; }
+.inquiry-verification {
+  grid-column: 1 / -1;
+  min-width: 0;
+  line-height: 0;
+}
+/* Keep the idle widget measurable for sizing without reserving an empty grid row. */
+.inquiry-verification[data-interactive="false"] { position: absolute; inset-inline: 0; }
 .inquiry-form [role="alert"] button { color: var(--brand-700); text-decoration: underline; }
 .inquiry-form p:empty { display: none; }
 .inquiry-form [role="status"]:not(:empty) {
