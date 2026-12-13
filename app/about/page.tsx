@@ -5,6 +5,13 @@ import Arrow from "@/components/Arrow";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { getTemplateFeatureFlags } from "@/config/template-config";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata(
+  "/about",
+  "About the Studio & Founder",
+  "Meet founder Thrivikram R Krishnaa and see how our Coimbatore studio builds LexaMent, custom apps, websites and workflow automation.",
+);
 
 const process = [
   { title: "Involve.", text: "We start with the people doing the work. We map the steps they take today and where they lose time." },

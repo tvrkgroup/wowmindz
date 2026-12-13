@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import Arrow from "@/components/Arrow";
 import Footer from "@/components/Footer";
@@ -8,11 +7,13 @@ import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import ScrollArtwork from "./ScrollArtwork";
 import styles from "./why-us.module.css";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Why Us | WowMindz Technologies",
-  description: "How WowMindz designs websites and software around real customer decisions and the work your team does next.",
-};
+export const metadata = pageMetadata(
+  "/why-us",
+  "Why Us",
+  "How WowMindz designs websites and software around real customer decisions and the work your team does next.",
+);
 
 const principles = [
   {

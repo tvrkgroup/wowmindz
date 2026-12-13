@@ -8,12 +8,24 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import Arrow from "@/components/Arrow";
 import { articleImage } from "@/lib/article-image";
+import { pageMetadata } from "@/lib/seo";
+import { cache } from "react";
 
-export default async function BlogDetailPage({ params }: { params: { slug: string } }) {
+const getPost = cache(async (slug: string) => {
   await enforcePageVisibility("blog");
   const config = await getSiteConfig();
-  const post = config.blogPosts.find((item) => item.slug === params.slug && isPostVisible(item));
+  const post = config.blogPosts.find((item) => item.slug === slug && isPostVisible(item));
   if (!post) notFound();
+  return post;
+});
+
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const post = await getPost(params.slug);
+  return pageMetadata("/blog/" + post.slug, post.title, post.summary, "article");
+}
+
+export default async function BlogDetailPage({ params }: { params: { slug: string } }) {
+  const post = await getPost(params.slug);
 
   return (
     <div>

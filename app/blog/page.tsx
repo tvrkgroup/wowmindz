@@ -6,6 +6,13 @@ import { getSiteConfig } from "@/lib/site-config";
 import { isPostVisible, sortPostsDesc } from "@/lib/posts";
 import ArticleCarousel from "@/components/ArticleCarousel";
 import { templatePageHeroes } from "@/content/page-content";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata(
+  "/blog",
+  "Studio Notes",
+  "Practical lessons from the WowMindz team on building websites, apps, automation tools and digital products.",
+);
 
 export default async function BlogPage() {
   await enforcePageVisibility("blog");

@@ -6,6 +6,13 @@ import { enforcePageVisibility } from "@/lib/page-visibility";
 import { contactPageContent } from "@/content/page-content";
 import { getSiteConfig } from "@/lib/site-config";
 import Arrow from "@/components/Arrow";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata(
+  "/contact",
+  "Contact",
+  "Talk to WowMindz Technologies in Coimbatore about a website, app, automation project or the LexaMent platform.",
+);
 
 export default async function ContactPage() {
   await enforcePageVisibility("contact");

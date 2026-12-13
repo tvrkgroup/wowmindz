@@ -10,6 +10,12 @@ import { portfolio } from "@/content/portfolio";
 import WorkShowcase from "@/components/projects/WorkShowcase";
 import { getTemplateFeatureFlags } from "@/config/template-config";
 import styles from "./home.module.css";
+import { homeDescription, homeSchema, pageMetadata } from "@/lib/seo";
+
+export const metadata = {
+  ...pageMetadata("/", "Websites, Apps & Automation", homeDescription),
+  verification: { google: "9wjMeLdWqxQxVdXCKPZc6ggBAJfiMR5TPn7XVC3l_nE" },
+};
 
 export default async function Home() {
   await enforcePageVisibility("home");
@@ -19,6 +25,10 @@ export default async function Home() {
 
   return (
     <div>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeSchema(config)).replace(/</g, "\\u003c") }}
+      />
       <Nav />
       <main>
         <StudioHero />

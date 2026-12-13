@@ -5,6 +5,7 @@ import { brandLogo } from "@/config/template-config";
 import { templateFooterHours } from "@/content/page-content";
 import { capabilities } from "@/content/home-content";
 import Arrow from "./Arrow";
+import { LINKEDIN_URL } from "@/lib/seo";
 
 export default async function Footer() {
   const config = await getSiteConfig();
@@ -26,6 +27,7 @@ export default async function Footer() {
           <div>
             <h4>Studio</h4>
             {links.map((link) => <Link key={link.key} href={link.href}>{link.label}</Link>)}
+            <a href={LINKEDIN_URL}>LinkedIn</a>
           </div>
           {links.some((link) => link.key === "academics") && (
             <div>

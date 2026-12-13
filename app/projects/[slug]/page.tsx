@@ -8,13 +8,30 @@ import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { simpleMarkupToHtml } from "@/lib/rich-text";
 import { pendingProject } from "@/content/portfolio";
+import { pageMetadata } from "@/lib/seo";
+import { cache } from "react";
 
-export default async function ProjectDetailPage({ params }: { params: { slug: string } }) {
+const getProject = cache(async (slug: string) => {
   await enforcePageVisibility("academics");
   const config = await getSiteConfig();
-  const project = (config.projects || []).find((item) => item.slug === params.slug && item.status === "published");
+  const project = (config.projects || []).find((item) => item.slug === slug && item.status === "published");
   if (!project) notFound();
 
+  return project;
+});
+
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const project = await getProject(params.slug);
+  const pending = pendingProject(project);
+  return pageMetadata(
+    "/projects/" + project.slug,
+    pending?.title ?? project.title,
+    pending?.summary || project.summary || project.description,
+  );
+}
+
+export default async function ProjectDetailPage({ params }: { params: { slug: string } }) {
+  const project = await getProject(params.slug);
   const pending = pendingProject(project);
   const images = Array.from(new Set([project.coverImage, ...(project.galleryImages || [])].filter(Boolean)));
 

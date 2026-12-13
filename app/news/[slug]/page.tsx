@@ -6,12 +6,24 @@ import { getSiteConfig } from "@/lib/site-config";
 import { isPostVisible } from "@/lib/posts";
 import { simpleMarkupToHtml } from "@/lib/rich-text";
 import { notFound } from "next/navigation";
+import { pageMetadata } from "@/lib/seo";
+import { cache } from "react";
 
-export default async function NewsDetailPage({ params }: { params: { slug: string } }) {
+const getPost = cache(async (slug: string) => {
   await enforcePageVisibility("news");
   const config = await getSiteConfig();
-  const post = config.newsPosts.find((item) => item.slug === params.slug && isPostVisible(item));
+  const post = config.newsPosts.find((item) => item.slug === slug && isPostVisible(item));
   if (!post) notFound();
+  return post;
+});
+
+export async function generateMetadata({ params }: { params: { slug: string } }) {
+  const post = await getPost(params.slug);
+  return pageMetadata("/news/" + post.slug, post.title, post.summary, "article");
+}
+
+export default async function NewsDetailPage({ params }: { params: { slug: string } }) {
+  const post = await getPost(params.slug);
 
   return (
     <div>

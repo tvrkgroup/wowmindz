@@ -16,7 +16,7 @@ export default function StudioHero() {
       label: "Digital product studio",
       title: config.tagline,
       image: "summit",
-      description: "We build websites, apps and tools that help businesses reach customers and simplify everyday work.",
+      description: "At WowMindz Technologies in Coimbatore, we build websites, develop apps and automate everyday business tasks.",
       link: services ? "/services" : "#capabilities",
       action: "Explore Services",
     },

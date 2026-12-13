@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import next from "next";
+import html from "next/dist/compiled/node-html-parser/index.js";
+
+// Run after next build. Read production HTML over loopback, without remote storage.
+const host = "www.wowmindz.com";
+const origin = "https://" + host;
+const brand = "WowMindz Technologies";
+const fetchLocal = globalThis.fetch;
+let app, server, base, home;
+
+before(async () => {
+  app = next({ dev: false });
+  await app.prepare();
+  process.env.VERCEL = "1";
+  globalThis.fetch = async () => { throw new Error("Unexpected external request"); };
+  const handle = app.getRequestHandler();
+  server = createServer((req, res) => {
+    req.headers.host = host;
+    return handle(req, res);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  base = "http://127.0.0.1:" + server.address().port;
+  home = await page("/");
+});
+
+after(async () => {
+  globalThis.fetch = fetchLocal;
+  server?.close();
+  await app?.close();
+});
+
+async function read(path, type) {
+  const response = await fetchLocal(base + path, { redirect: "manual" });
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get("content-type") || "", type, path);
+  assert.doesNotMatch(response.headers.get("x-robots-tag") || "", /\b(noindex|none)\b/i, path);
+  return response.text();
+}
+
+async function page(path) {
+  const doc = html.parse(await read(path, /^text\/html\b/i));
+  const canonical = doc.querySelectorAll('link[rel="canonical"]');
+  assert.equal(canonical.length, 1, path + " must have exactly one canonical");
+  assert.equal(new URL(canonical[0].getAttribute("href")).href, origin + path, path);
+  for (const tag of doc.querySelectorAll("meta[name]")) {
+    if (/^(robots|googlebot)$/i.test(tag.getAttribute("name"))) {
+      assert.doesNotMatch(tag.getAttribute("content") || "", /\b(noindex|none)\b/i, path);
+    }
+  }
+  const titles = doc.querySelectorAll("head title");
+  assert.equal(titles.length, 1, path + " must have exactly one title");
+  const title = titles[0].text.trim();
+  assert.ok(title, path + " has an empty title");
+  return { doc, title };
+}
+
+test("homepage leads with the full brand and identifies the organisation and website", () => {
+  assert.ok(home.title.startsWith(brand), home.title);
+  const entities = home.doc.querySelectorAll('script[type="application/ld+json"]').flatMap(script => {
+    const json = JSON.parse(script.rawText);
+    return [json].flat().flatMap(node => {
+      const graph = node["@graph"] || [node];
+      return graph.map(entity => ({ "@context": node["@context"], ...entity }));
+    });
+  });
+  for (const type of ["Organization", "WebSite"]) {
+    const matches = entities.filter(node => [node["@type"]].flat().includes(type));
+    assert.equal(matches.length, 1, "Expected one " + type);
+    assert.match(matches[0]["@context"], /^https?:\/\/schema\.org\/?$/);
+    assert.equal(matches[0].name, brand);
+    assert.equal(new URL(matches[0].url).href, origin + "/");
+  }
+});
+
+test("robots permits public crawling and points to the canonical sitemap", async () => {
+  const robots = await read("/robots.txt", /^text\/plain\b/i);
+  assert.match(robots, /^User-agent:\s*\*\s*$/im);
+  assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im);
+  const sitemaps = [...robots.matchAll(/^Sitemap:\s*(\S+)/gim)].map(match => match[1]);
+  assert.deepEqual(sitemaps, [origin + "/sitemap.xml"]);
+});
+
+test("sitemap contains unique public pages that are indexable and self-canonical", async () => {
+  const xml = await read("/sitemap.xml", /^(application|text)\/xml\b/i);
+  const entries = html.parse(xml).querySelectorAll("urlset > url");
+  const paths = new Set();
+  for (const entry of entries) {
+    const locations = entry.querySelectorAll("loc");
+    assert.equal(locations.length, 1);
+    const url = new URL(locations[0].text.trim());
+    assert.equal(url.href, origin + url.pathname, url.href);
+    assert.doesNotMatch(url.pathname, /^\/(admin|api)(\/|$)/i);
+    assert.ok(!paths.has(url.pathname), "Duplicate sitemap URL " + url.href);
+    paths.add(url.pathname);
+  }
+  for (const path of ["/", "/about", "/services"]) {
+    assert.ok(paths.has(path), "Missing public page " + path);
+  }
+  paths.delete("/");
+  for (const path of paths) {
+    const { title } = await page(path);
+    assert.notEqual(title, home.title, path + " repeats the homepage title");
+  }
+});

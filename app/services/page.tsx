@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
@@ -10,12 +9,13 @@ import { lexaMentUrl, portfolio } from "@/content/portfolio";
 import WorkShowcase from "@/components/projects/WorkShowcase";
 import Arrow from "@/components/Arrow";
 import styles from "./services.module.css";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Services & Products | WowMindz Technologies",
-  description:
-    "Explore websites, apps, marketing and automation from WowMindz, plus the LexaMent platform and its EdLexa, MedLexa and BldLexa divisions.",
-};
+export const metadata = pageMetadata(
+  "/services",
+  "Services & Products",
+  "Explore websites, apps, marketing and automation from WowMindz, plus the LexaMent platform and its EdLexa, MedLexa and BldLexa divisions.",
+);
 
 const divisions = [
   {

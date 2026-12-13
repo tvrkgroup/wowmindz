@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import PageHero from "@/components/PageHero";
 import { getSiteConfig } from "@/lib/site-config";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Workplace Policy | WowMindz Technologies",
-  description:
-    "WowMindz Technologies is a Coimbatore-based, remote-first technology company.",
-};
+export const metadata = pageMetadata(
+  "/workplace-policy",
+  "Workplace Policy",
+  "Read how WowMindz Technologies works as a remote-first software studio based in Coimbatore, India.",
+);
 
 const principles = [
   {
