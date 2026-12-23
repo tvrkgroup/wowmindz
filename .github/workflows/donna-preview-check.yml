@@ -60,6 +60,25 @@ jobs:
           $uia = [System.Windows.Automation.AutomationElement]
           $scope = [System.Windows.Automation.TreeScope]
           $all = [System.Windows.Automation.Condition]::TrueCondition
+          # NSIS presents ordinary Win32 buttons as panes without Invoke on some hosted desktops.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaWizardCheck {
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
+            [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+            [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            public static void ClickInstallOrFinish(IntPtr dialog, IntPtr button, int setupProcess) {
+              uint pid;
+              if (dialog == IntPtr.Zero || button == IntPtr.Zero || GetDlgItem(dialog, 1) != button ||
+                  GetWindowThreadProcessId(button, out pid) == 0 || pid != setupProcess || !IsWindowEnabled(button))
+                throw new InvalidOperationException("Cannot verify the setup page button");
+              if (!PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero)) // Win32 BM_CLICK
+                throw new InvalidOperationException("Could not press the default setup page button");
+            }
+          }
+          '@
           $wizard = Start-Process -FilePath .\setup.exe -PassThru
           $filter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$wizard.Id)
           $limit = [DateTime]::UtcNow.AddSeconds(70)
@@ -104,7 +123,13 @@ jobs:
                   $started = $true
                   $limit = [DateTime]::UtcNow.AddMinutes(4)
                 }
-                $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                if ($dialog.Current.ClassName -ne '#32770' -or $dialog.Current.Name -notmatch '^Donna Desk Setup' -or $button.Current.AutomationId -ne '1') { throw 'Unexpected setup ownership or button' }
+                $invoke = $null
+                if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                  $invoke.Invoke()
+                } else {
+                  [DonnaWizardCheck]::ClickInstallOrFinish([IntPtr]$dialog.Current.NativeWindowHandle,[IntPtr]$button.Current.NativeWindowHandle,$wizard.Id)
+                }
                 $lastPress = $label
                 Write-Host "Activated Setup $label"
                 Start-Sleep -Milliseconds 1850
