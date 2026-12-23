@@ -72,7 +72,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName UIAutomationClient
           Add-Type -AssemblyName UIAutomationTypes
-          Add-Type -AssemblyName System.Windows.Forms
           $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
           $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
           $uia = [System.Windows.Automation.AutomationElement]
@@ -133,41 +132,54 @@ jobs:
             Start-Sleep -Milliseconds 1100
             Write-Host "Entered sample text in $name"
           }
-          function NativeDialog([string]$action) {
-            $dialogFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ClassNameProperty,'#32770')
-            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $action)
+          # Task Dialog's DirectUI buttons can lack the Invoke pattern on hosted Windows.
+          # Exercise only Donna's actual two-button prompt on this disposable runner.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaSetupCheck {
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            public static void PressSecond(IntPtr dialog, int expectedDonnaPid) {
+              uint realPid;
+              if (dialog == IntPtr.Zero || GetWindowThreadProcessId(dialog, out realPid) == 0 || realPid != expectedDonnaPid)
+                throw new InvalidOperationException("The task dialog is not owned by this Donna process");
+              // TDM_CLICK_BUTTON. Electron 45 noLink maps [Cancel, action] to [100, 101].
+              if (!PostMessage(dialog, 0x400 + 102, new IntPtr(101), IntPtr.Zero))
+                throw new InvalidOperationException("Donna task dialog was not reachable");
+            }
+          }
+          '@
+          function NativeDialog([ValidateSet('Enable','Restore')][string]$action) {
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Not the installed Donna test process' }
+            $question = if ($action -eq 'Enable') { 'Add Open in Donna Files to the Explorer folder menu?' } else { 'Restore your Windows desktop?' }
             $until = [DateTime]::UtcNow.AddSeconds(13)
             do {
-              foreach ($w in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
-                $dialogs = @()
-                if ($w.Current.ClassName -eq '#32770') { $dialogs += $w }
-                foreach ($dialog in $w.FindAll($scope::Descendants, $dialogFilter)) { $dialogs += $dialog }
-                foreach ($dlg in $dialogs) {
-                  if ($dlg.Current.ProcessId -ne $app.Id) { continue }
-                  foreach ($button in $dlg.FindAll($scope::Descendants,$filter)) {
-                    if (!$button.Current.IsEnabled -or $button.Current.ProcessId -ne $app.Id) { continue }
-                    $invoke = $null
-                    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
-                      $invoke.Invoke()
-                    } elseif ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $button.Current.IsKeyboardFocusable) {
-                      $button.SetFocus()
-                      Start-Sleep -Milliseconds 250
-                      $focused = $uia::FocusedElement
-                      if ($focused.Current.ProcessId -ne $app.Id -or $focused.Current.Name -ne $action -or !$button.Current.HasKeyboardFocus) { throw "Wrong focus in the test dialog" }
-                      [System.Windows.Forms.SendKeys]::SendWait('{SPACE}')
-                    } else { continue }
-                    Start-Sleep -Milliseconds 1400
-                    Write-Host "Confirmed Donna dialog $action"
-                    return
+              foreach ($window in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+                $owned = $window.FindAll($scope::Subtree, [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($dlg in $owned) {
+                  if ($dlg.Current.ClassName -ne '#32770' -or $dlg.Current.Name -ne 'Donna Desk' -or !$dlg.Current.IsEnabled) { continue }
+                  $descendants = $dlg.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+                  if (!($descendants | Where-Object { $_.Current.Name -eq $question })) { continue }
+                  $actions = @($descendants | Where-Object { $_.Current.ClassName -eq 'CCPushButton' -and $_.Current.IsEnabled })
+                  if ($actions.Count -ne 2) { continue }
+                  $labels = @($actions | ForEach-Object { $_.Current.Name })
+                  if ($labels -notcontains 'Cancel' -or $labels -notcontains $action) { continue }
+                  $target = $actions | Where-Object { $_.Current.Name -eq $action }
+                  Write-Host 'Verified Donna prompt' $question $action $target.Current.AutomationId
+                  $invoke = $null
+                  if ($target.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                    $invoke.Invoke()
+                  } else {
+                    [DonnaSetupCheck]::PressSecond([IntPtr]$dlg.Current.NativeWindowHandle, $app.Id)
                   }
+                  Start-Sleep -Milliseconds 2200
+                  Write-Host "Confirmed Donna dialog $action"
+                  return
                 }
               }
-              Start-Sleep -Milliseconds 280
+              Start-Sleep -Milliseconds 310
             } while ([DateTime]::UtcNow -lt $until)
-            foreach ($w in $uia::RootElement.FindAll($scope::Children,$processFilter)) {
-              Write-Host 'Donna window:' $w.Current.Name $w.Current.ClassName $w.Current.IsEnabled
-              $w.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match 'Enable|Restore|Donna Files|Cancel|folder action|connect' -or $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window } | ForEach-Object { Write-Host 'Candidate:' $_.Current.ClassName $_.Current.Name $_.Current.FrameworkId $_.Current.IsEnabled }
-            }
             throw "Expected Donna dialog missing: $action"
           }
           function ReadSample {
@@ -199,6 +211,30 @@ jobs:
           FillText 'Note content' 'Sample for recovery'
           ReadSample
           Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000)) { throw 'App did not close' }
+          if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
+          Write-Host 'Switches, file browser and normal exit OK.'
+          tar.exe -xf .\portable.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          $app = Start-Process -FilePath (Resolve-Path '.\Donna Desk\Donna Desk.exe').Path -ArgumentList '--force-renderer-accessibility' -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
+          Activate 'Scratchpad'
+          $storedNote = FindControl 'Note content' 15 'Value'
+          if ($storedNote.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Sample for recovery') { throw 'Note missing after portable restart' }
+          ReadSample
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Portable shutdown error' }
+          Write-Host 'Portable startup, saved content and normal exit OK.'
+          $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
+          Activate 'Settings'
           $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
           if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
           $toggle = FindControl 'Open in Donna Files' 14 'Toggle'
@@ -223,24 +259,7 @@ jobs:
           ReadSample
           Write-Host 'Restore Windows removed folder action and paused the desktop.'
           Activate 'Quit'
-          if (!$app.WaitForExit(18000)) { throw 'App did not close' }
-          if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
-          Write-Host 'Switches, file browser and normal exit OK.'
-          tar.exe -xf .\portable.zip
-          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
-          $app = Start-Process -FilePath (Resolve-Path '.\Donna Desk\Donna Desk.exe').Path -ArgumentList '--force-renderer-accessibility' -PassThru
-          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
-          $switchControl = FindControl 'Switch to Dr Doom' 45
-          Start-Sleep -Seconds 3
-          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
-          Activate 'Scratchpad'
-          $storedNote = FindControl 'Note content' 15 'Value'
-          if ($storedNote.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Sample for recovery') { throw 'Note missing after portable restart' }
-          ReadSample
-          Activate 'Settings'
-          Activate 'Quit'
-          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Portable shutdown error' }
-          Write-Host 'Portable startup, saved content and normal exit OK.'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Installed app shutdown failed after Restore' }
       - name: Match the entire installed app with the portable build
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
