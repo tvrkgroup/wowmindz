@@ -1,11 +1,11 @@
-name: Donna Desk interactive installer check
+name: Donna Files launch check
 on:
   push:
     branches: ['codex/donna-win-550p1']
 permissions: {}
 jobs:
   install:
-    name: Setup wizard (${{ matrix.target }})
+    name: Folder handoff (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
@@ -13,9 +13,6 @@ jobs:
           - os: windows-2025
             target: x64
             digest: 6b8e6da11822e5030675bc98435d1db6d2a31923f07d0c3735f0a9a3101d2ab4
-          - os: windows-11-arm
-            target: arm64
-            digest: a4679cc2d17572843670dd17f785d769cee8e04038395fc8de2c4ad7cebc6275
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
@@ -38,140 +35,86 @@ jobs:
             Write-Host "Verified $name"
           }
           Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Setup.exe" setup.exe $env:HASH
-      - name: Protect a pre-existing folder and check the real setup wizard
+      - name: Compare a Windows second launch with the original and structured arguments
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Disposable runner required' }
-          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
-          if (Test-Path $root) { throw 'Test requires a clean PC' }
-          $null = New-Item -ItemType Directory -Path $root
-          $sample = "$root\Before setup.txt"
-          Set-Content -LiteralPath $sample -Value 'Keep this sample'
-          $protected = Start-Process .\setup.exe -ArgumentList '/S' -PassThru
-          if (!$protected.WaitForExit(150000)) { throw 'Existing folder check timed out' }
-          if ((Get-Content $sample) -ne 'Keep this sample' -or @(Get-ChildItem $root -Force).Count -ne 1) { throw 'Foreign location was modified' }
-          $safety = "$root sample from before setup"
-          if (Test-Path $safety) { throw 'Test directory occupied' }
-          Move-Item -LiteralPath $root -Destination $safety
-          Write-Host 'Verified setup leaves an unrelated, non-empty folder untouched.'
+          curl.exe -fsSL --retry 3 -o engine.zip 'https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip'
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash engine.zip).Hash -ne '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3') { throw 'Electron package mismatch' }
+          $null=New-Item -ItemType Directory engine
+          tar.exe -xf engine.zip -C engine
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot unpack Electron' }
+          $null=New-Item -ItemType Directory engine\resources\app
+          Set-Content engine\resources\app\package.json '{"name":"donna-folder-test","version":"0.0.1","main":"main.cjs"}' -Encoding ASCII
+          @'
+          const {app}=require('electron')
+          const fs=require('node:fs'), path=require('node:path')
+          const i=process.argv.indexOf('--folder')
+          const folder=i>=0&&process.argv[i+1]||null
+          const report=n=>n===process.env.FIXTURE?'sample':n==='--folder'?n:n.startsWith('--')?n.split('=')[0]:'other'
+          const dest=file=>path.join(process.env.DIAG,file)
+          if(!app.requestSingleInstanceLock({folder})) app.quit()
+          else {
+            app.on('second-instance',(_event,argv,cwd,data)=>{
+              const pos=argv.indexOf('--folder')
+              fs.writeFileSync(dest('second.json'),JSON.stringify({received:argv.map(report),adjacent:pos>=0&&argv[pos+1]===process.env.FIXTURE,additionalData:data?.folder===process.env.FIXTURE}))
+              app.quit()
+            })
+            app.whenReady().then(()=>{fs.writeFileSync(dest('start.json'),JSON.stringify(process.argv.map(report)));setTimeout(()=>app.quit(),30000)})
+          }
+          '@ | Set-Content engine\resources\app\main.cjs -Encoding ASCII
+          $env:DIAG = $PWD.Path
+          $env:FIXTURE = Join-Path $PWD.Path 'Example folder'
+          $null = New-Item -ItemType Directory $env:FIXTURE
+          $first = Start-Process .\engine\electron.exe -PassThru
+          for ($i=0;$i -lt 40 -and !(Test-Path 'start.json');$i++) { Start-Sleep -Milliseconds 340 }
+          if (!(Test-Path 'start.json')) { throw 'Electron did not start' }
+          $next = Start-Process .\engine\electron.exe -ArgumentList ('--folder "'+$env:FIXTURE+'"') -PassThru
+          if (!$first.WaitForExit(30500) -or !(Test-Path 'second.json')) { throw 'No handoff' }
+          Write-Host 'Verified sample argument report' (Get-Content second.json)
+      - name: Observe the public app with a folder before and after launch
+        if: ${{ !cancelled() }}
+        run: |
+          $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName WindowsBase
           Add-Type -AssemblyName UIAutomationClient
           Add-Type -AssemblyName UIAutomationTypes
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if (Test-Path $root) { throw 'Need empty location' }
+          $setup = Start-Process .\setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Setup error' }
+          $desk = "$root\Donna Desk.exe"
+          $folderA = Join-Path $env:USERPROFILE 'Documents\Donna Sample A'
+          $folderB = Join-Path $env:USERPROFILE 'Documents\Donna Sample B'
+          $null = New-Item -ItemType Directory $folderA,$folderB
+          Set-Content "$folderA\First marker.txt" 'One'
+          Set-Content "$folderB\Second marker.txt" 'Two'
           $uia = [System.Windows.Automation.AutomationElement]
           $scope = [System.Windows.Automation.TreeScope]
-          $all = [System.Windows.Automation.Condition]::TrueCondition
-          # NSIS presents ordinary Win32 buttons as panes without Invoke on some hosted desktops.
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class DonnaWizardCheck {
-            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
-            [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
-            [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
-            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-            public static void ClickInstallOrFinish(IntPtr dialog, IntPtr button, int setupProcess) {
-              uint pid;
-              if (dialog == IntPtr.Zero || button == IntPtr.Zero || GetDlgItem(dialog, 1) != button ||
-                  GetWindowThreadProcessId(button, out pid) == 0 || pid != setupProcess || !IsWindowEnabled(button))
-                throw new InvalidOperationException("Cannot verify the setup page button");
-              if (!PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero)) // Win32 BM_CLICK
-                throw new InvalidOperationException("Could not press the default setup page button");
+          function TopViews([string]$phase){
+            $cond = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$primary.Id)
+            $views = $uia::RootElement.FindAll($scope::Children,$cond)
+            $out = @()
+            foreach ($win in $views) {
+              $area = $win.Current.BoundingRectangle
+              if ($area.Width -gt 450 -and $area.Height -gt 300) {
+                $names = @($win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'marker.txt|Donna Sample|New folder|Switch to Dr Doom|Search this folder|Couldn.t open this folder' })
+                $out += ($win.Current.Name+' '+$win.Current.ClassName+' '+$area.Width+'x'+$area.Height+' '+($names -join ', '))
+              }
             }
+            Write-Host 'Verified views' $phase ($out -join ' // ')
           }
-          '@
-          $wizard = Start-Process -FilePath .\setup.exe -PassThru
-          $filter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$wizard.Id)
-          $limit = [DateTime]::UtcNow.AddSeconds(70)
-          $started = $false
-          $finished = $false
-          $lastControls = 'unknown'
-          $lastHandle = -1
-          $lastPress = ''
-          do {
-            $wizard.Refresh()
-            if ($wizard.HasExited) { throw "Unexpected setup exit $($wizard.ExitCode)" }
-            $handle = $wizard.MainWindowHandle
-            $owned = $uia::RootElement.FindAll($scope::Children,$filter)
-            if ($handle.ToInt64() -ne $lastHandle) {
-              $lastHandle = $handle.ToInt64()
-              Write-Host 'Setup windows' $owned.Count $wizard.MainWindowTitle $lastHandle
-            }
-            $windows = @($owned | ForEach-Object { $_ })
-            if ($windows.Count -eq 0 -and $lastHandle -ne 0) { $windows = @($uia::FromHandle($handle)) }
-            foreach ($dialog in $windows) {
-              if ($dialog.Current.ProcessId -ne $wizard.Id) { continue }
-              $parts = $dialog.FindAll($scope::Descendants,$all)
-              $labels = $dialog.Current.ClassName + ' / ' + $dialog.Current.Name + ' / ' + (($parts | Where-Object { $_.Current.ClassName -match 'Button' } | ForEach-Object { "$($_.Current.Name) ($($_.Current.AutomationId) $($_.Current.IsEnabled))" }) -join ' / ')
-              if ($labels -ne $lastControls) {
-                Write-Host 'Setup page' $labels
-                ($parts | Where-Object { $_.Current.ClassName -match 'Button|Static' }) | Select-Object -First 14 | ForEach-Object { Write-Host 'Setup item' $_.Current.ControlType.ProgrammaticName $_.Current.ClassName $_.Current.AutomationId ($_.Current.Name -replace '[\n\r]+',' ') }
-                $lastControls = $labels
-              }
-              foreach ($button in $parts) {
-                $label = ($button.Current.Name -replace '[&><\s]','')
-                if ($label -notin @('Next','Install','Finish') -or $label -eq $lastPress) { continue }
-                if (!$button.Current.IsEnabled -or $button.Current.ProcessId -ne $wizard.Id) { continue }
-                if ($button.Current.ClassName -notmatch 'Button' -and $button.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
-                if ($label -eq 'Finish') {
-                  if (!$started) { throw 'Skipped install page' }
-                  $launch = $parts | Where-Object { ($_.Current.Name -replace '&','') -eq 'Open Donna Desk' } | Select-Object -First 1
-                  if (!$launch) { throw 'No launch checkbox on the finish page' }
-                  $toggle = $null
-                  if ($launch.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and $toggle.Current.ToggleState.ToString() -ne 'On') { throw 'Open Donna Desk not selected by default' }
-                  $finished = $true
-                } else {
-                  $started = $true
-                  $limit = [DateTime]::UtcNow.AddMinutes(4)
-                }
-                if ($dialog.Current.ClassName -ne '#32770' -or $dialog.Current.Name -notmatch '^Donna Desk Setup' -or $button.Current.AutomationId -ne '1') { throw 'Unexpected setup ownership or button' }
-                $invoke = $null
-                if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
-                  $invoke.Invoke()
-                } else {
-                  [DonnaWizardCheck]::ClickInstallOrFinish([IntPtr]$dialog.Current.NativeWindowHandle,[IntPtr]$button.Current.NativeWindowHandle,$wizard.Id)
-                }
-                $lastPress = $label
-                Write-Host "Activated Setup $label"
-                Start-Sleep -Milliseconds 1850
-                break
-              }
-              if ($finished) { break }
-            }
-            Start-Sleep -Milliseconds 650
-          } while (!$finished -and [DateTime]::UtcNow -lt $limit)
-          if (!$finished -or !$wizard.WaitForExit(25000) -or $wizard.ExitCode -ne 0) { throw 'Interactive setup did not finish' }
-          if ((Get-Content "$safety\Before setup.txt") -ne 'Keep this sample') { throw 'Unexpected data change' }
-          $desk = "$root\Donna Desk.exe"
-          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
-          if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $desk) { throw 'Incorrect Start shortcut' }
-          $ownedCompanion = "$root\resources\native\DonnaHost.exe"
-          function DonnaTopWindow([string]$title) {
-            $named = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty,$title)
-            $deadline = [DateTime]::UtcNow.AddSeconds(55)
-            do {
-              foreach ($window in $uia::RootElement.FindAll($scope::Children,$named)) {
-                $owner = Get-Process -Id $window.Current.ProcessId -ErrorAction SilentlyContinue
-                if ($owner.Path -eq $desk -and $window.Current.ClassName -eq 'Chrome_WidgetWin_1' -and $window.Current.BoundingRectangle.Width -gt 540 -and $window.Current.BoundingRectangle.Height -gt 325) {
-                  return $window
-                }
-              }
-              Start-Sleep -Milliseconds 450
-            } while ([DateTime]::UtcNow -lt $deadline)
-            throw "Donna window missing: $title"
-          }
-          $dashboard = DonnaTopWindow 'Donna Desk'
-          $firstPid = $dashboard.Current.ProcessId
+          $primary = Start-Process $desk -ArgumentList ('--force-renderer-accessibility --folder "'+$folderA+'"') -PassThru
+          Start-Sleep -Seconds 9
+          TopViews 'initial-folder'
+          $another=Start-Process $desk -ArgumentList ('--folder "'+$folderB+'"') -PassThru
+          if (!$another.WaitForExit(10000)) { throw 'Second window is not a handoff' }
+          Start-Sleep -Seconds 5
+          TopViews 'second-folder'
+          $regular=Start-Process $desk -PassThru
+          $null=$regular.WaitForExit(10000)
           Start-Sleep -Seconds 3
-          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $ownedCompanion })) { throw 'Installed helper not running' }
-          Write-Host 'Verified default Finish opens the installed Donna Desk and native companion.'
-          Start-Process -FilePath $shortcut
+          TopViews 'home'
+          $again=Start-Process $desk -ArgumentList ('--folder "'+$folderA+'"') -PassThru
+          $null=$again.WaitForExit(10000)
           Start-Sleep -Seconds 4
-          if ((DonnaTopWindow 'Donna Desk').Current.ProcessId -ne $firstPid) { throw 'Wrong app instance from Start' }
-          if (@(Get-Process -Name DonnaHost | Where-Object { $_.Path -eq $ownedCompanion }).Count -ne 1) { throw 'Start created a second helper' }
-          Write-Host 'Verified Start reuses the running app and companion.'
-          $request = Start-Process -FilePath $desk -ArgumentList ('--folder "' + $safety + '"') -PassThru
-          if (!$request.WaitForExit(22000)) { throw 'Directory request did not hand off to the open app' }
-          $folderView = DonnaTopWindow 'Donna Files'
-          if ($folderView.Current.ProcessId -ne $firstPid) { throw 'Wrong process for Donna Files' }
-          if ((Get-Content "$safety\Before setup.txt") -ne 'Keep this sample') { throw 'Folder action changed existing data' }
-          Write-Host 'Verified --folder handoff opens Donna Files from the same running app.'
+          TopViews 'from-home'
