@@ -2,7 +2,8 @@ name: Donna Desk Windows package check
 on:
   push:
     branches: ['codex/donna-win-550p1']
-permissions: {}
+permissions:
+  contents: read
 jobs:
   install:
     name: Upgrade, folder handoff and recovery (${{ matrix.target }})
@@ -12,12 +13,12 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            portable: efd16cf0b67b75dfcf5f8e8163ac2932997830aefab93003e5ef711568a4763c
-            digest: 2aada1ba449346281b2a844ecdcd6acae70db095b5a4a1ee8d0dec78d81a6f2b
+            portable: 50becb962627c4ca6724f0503d142b4d901fd64504cb4f43ff6880218f51898e
+            digest: 3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f
           - os: windows-11-arm
             target: arm64
-            portable: d5791a2e304894f443c81a4a1f048c8ea5286d784b1744eb476d31c685a25c7e
-            digest: 51a2df5a3d98d66eeac05ac5674aa89fbb6ac63ede5033cf7ce95735f45f9061
+            portable: 3ce4a93d37df2cd0ea0a5d2b8fddc7466c6cd5dcc9b2c22ab44519e30993c81a
+            digest: 4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
@@ -27,22 +28,28 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Fetch and check the exact public release
+      - name: Verify the staged candidate against the exact local digests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.5.0-preview.2/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            if ($root -like '*5.5.0-preview.1/*') {
+              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            } else {
+              gh release download donna-desk-v5.7.0-preview.4 --repo tvrkgroup/wowmindz --pattern $name --output $file
+            }
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.5.0-preview.2-$env:ARCH-Setup.exe" setup.exe $env:HASH
-          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 41da3150fbe15e650d8ed306404d276d4d53a41941cdf40c6361d9b78ff42320
-          Fetch "Donna-Desk-5.5.0-preview.2-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
-          $root = $root.Replace('preview.2','preview.1')
+          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip b320e6213911c90d71f1a8759cb9961806e627860e6193f469d8950e78c1e303
+          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
+          $root = $root.Replace('5.7.0-preview.4','5.5.0-preview.1')
           $previous = if ($env:ARCH -eq 'arm64') { 'a4679cc2d17572843670dd17f785d769cee8e04038395fc8de2c4ad7cebc6275' } else { '6b8e6da11822e5030675bc98435d1db6d2a31923f07d0c3735f0a9a3101d2ab4' }
           Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Setup.exe" prior.exe $previous
           tar.exe -xf .\src.zip
@@ -67,7 +74,7 @@ jobs:
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
           }
           $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
-          if ($key.DisplayVersion -ne '5.5.0.2' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
+          if ($key.DisplayVersion -ne '5.7.0.4' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
           $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
           if (!(Test-Path $start)) { throw 'Missing Start link' }
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
@@ -87,6 +94,97 @@ jobs:
           Add-Type -AssemblyName UIAutomationClient
           Add-Type -AssemblyName UIAutomationTypes
           $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          # A fixture on an ephemeral hosted Windows machine only.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaRecoveryProbe {
+            [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface Paper {
+              void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id,[MarshalAs(UnmanagedType.LPWStr)]string pic);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint i);
+              uint GetMonitorDevicePathCount();
+              void GetMonitorRect([MarshalAs(UnmanagedType.LPWStr)]string id, out Rect r);
+              void SetBackgroundColor(uint c);
+              uint GetBackgroundColor();
+              void SetPosition(int value);
+              int GetPosition();
+            }
+            [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
+            [StructLayout(LayoutKind.Sequential)] struct Bar {
+              public uint size; public IntPtr handle; public uint msg,edge; public Rect rect; public IntPtr flags;
+            }
+            [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref Bar data);
+            static Paper Get() { return (Paper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
+            public static int AutoHide(){ Bar b = new Bar(); b.size=(uint)Marshal.SizeOf(typeof(Bar)); return (int)(SHAppBarMessage(4,ref b).ToUInt64()&1); }
+            public static int Fit() { var p=Get(); try {return p.GetPosition();} finally {Marshal.FinalReleaseComObject(p);} }
+            public static string Picture(){
+              var p=Get();
+              try {
+                for(uint i=0;i<p.GetMonitorDevicePathCount();i++) {
+                  string id=p.GetMonitorDevicePathAt(i);
+                  Rect r; p.GetMonitorRect(id,out r);
+                  if(r.r>r.l&&r.b>r.t)return p.GetWallpaper(id);
+                }
+              } finally { Marshal.FinalReleaseComObject(p); }
+              throw new InvalidOperationException("Missing screen");
+            }
+            public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
+          }
+          '@
+          $probe = "$env:RUNNER_TEMP\before-donna.jpg"
+          $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
+          function InstallFixture {
+            $pic=New-Object Drawing.Bitmap 800,500
+            $context=[Drawing.Graphics]::FromImage($pic)
+            $context.Clear([Drawing.Color]::CornflowerBlue)
+            $context.Dispose()
+            $pic.Save($probe,[Drawing.Imaging.ImageFormat]::Jpeg)
+            $pic.Dispose()
+            $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+            if (!(Test-Path $key)) { $null=New-Item -Path $key -Force }
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+            [DonnaRecoveryProbe]::Prepare($probe)
+            Start-Sleep -Seconds 1
+            if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Fixture wallpaper not ready' }
+            Write-Host 'Fixture set. Fit and auto-hide' ([DonnaRecoveryProbe]::Fit()) ([DonnaRecoveryProbe]::AutoHide())
+          }
+          function VerifySaved {
+            if (!(Test-Path "$history\desktop.json")) { throw 'The recovery journal was not created.' }
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.bar -lt 0 -or ($record.bar -band 1) -ne $beforeBar -or $record.fit -ne 2 -or $record.screens.Count -lt 1 -or $record.plate -notin 'a','b') { throw 'Incomplete desktop journal' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if ($live -notlike "$history\Art\*\iron*.png") { throw 'Personal image was not applied' }
+            if ([DonnaRecoveryProbe]::Fit() -ne 4 -or [DonnaRecoveryProbe]::AutoHide() -ne 1) { throw 'Expected desktop controls did not apply' }
+            foreach($display in $record.screens){
+              if ($display.original -ne $probe) { throw 'Original path not saved' }
+              $archive="$history\Originals\$($display.copy)"
+              if ((Get-FileHash $archive).Hash -ne (Get-FileHash $probe).Hash) { throw 'Wrong wallpaper bytes saved' }
+            }
+            foreach($p in 'iron','iron-wide') {
+              $variant="$history\Art\$($record.plate)\$p.png"
+              $template="$root\resources\native\papers\$p.png"
+              if ((Get-FileHash $variant).Hash -eq (Get-FileHash $template).Hash) { throw 'Unmodified reactor template' }
+              $img=[Drawing.Image]::FromFile($variant)
+              if ($img.Width -notin 3440,3928 -or $img.Height -notin 1440,1964) { throw 'Wrong engraving size' }
+              $img.Dispose()
+            }
+            Write-Host 'Verified per-display backups, both personalised files, position and auto-hide.'
+          }
+          function VerifyRestored {
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.fit -ne -1 -or $record.bar -ne -1 -or $record.screens.Count -ne 0) { throw 'Recovery still pending' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if (!(Test-Path $live) -or (Get-FileHash $live).Hash -ne $beforeHash -or [DonnaRecoveryProbe]::Fit() -ne 2 -or [DonnaRecoveryProbe]::AutoHide() -ne $beforeBar) { throw 'Picture bytes, fit or taskbar not restored' }
+            Write-Host 'Verified original live wallpaper bytes, picture fit and taskbar restored.'
+          }
+
+          InstallFixture
+          $beforeHash=(Get-FileHash $probe).Hash
+          $beforeBar=[DonnaRecoveryProbe]::AutoHide()
           $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
           $uia = [System.Windows.Automation.AutomationElement]
           $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
@@ -202,6 +300,27 @@ jobs:
             if ($data.notes[0].text -ne 'Sample for recovery') { throw 'Scratchpad did not persist' }
             Write-Host 'Tray and notes persisted in the local profile.'
           }
+          $intro = FindControl 'Your name or initials' 50 'Value'
+          FillText 'Your name or initials' 'Alex'
+          Activate 'Save and apply'
+          $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
+          $limit = [DateTime]::UtcNow.AddSeconds(60)
+          do {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $prefs) {
+              $applied = Get-Content -Raw $prefs | ConvertFrom-Json
+              if ($applied.inscription -eq 'Alex' -and !$applied.intro) { break }
+            }
+          } while ([DateTime]::UtcNow -lt $limit)
+          if ($applied.inscription -ne 'Alex' -or $applied.intro) {
+            foreach ($window in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+              $textControl = New-Object System.Windows.Automation.PropertyCondition($uia::ControlTypeProperty,$([System.Windows.Automation.ControlType]::Text))
+              foreach ($row in $window.FindAll($scope::Descendants,$textControl)) { Write-Host $row.Current.Name }
+            }
+            throw 'Personalisation did not complete'
+          }
+          if ($applied.prefs.click -or $applied.prefs.drag -or $applied.prefs.clipboard) { throw 'Unexpected capture feature' }
+          VerifySaved
           $switchControl = FindControl 'Switch to Dr Doom' 45
           Start-Sleep -Seconds 3
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
@@ -314,6 +433,7 @@ jobs:
           $current = Get-Content -Raw $prefs | ConvertFrom-Json
           if (!$current.prefs.pause -or $current.prefs.island -or $current.prefs.edge) { throw 'Desktop features still on' }
           ReadSample
+          VerifyRestored
           Write-Host 'Restore Windows removed folder action and paused the desktop.'
           Activate 'Quit'
           if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Installed app shutdown failed after Restore' }
@@ -345,6 +465,118 @@ jobs:
           Set-Content "$profile\probe.txt" -Value 'kept'
           $left = Get-Process -Name 'Donna Desk','DonnaHost' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" }
           if ($left) { $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+          # A fixture on an ephemeral hosted Windows machine only.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaRecoveryProbe {
+            [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface Paper {
+              void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id,[MarshalAs(UnmanagedType.LPWStr)]string pic);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint i);
+              uint GetMonitorDevicePathCount();
+              void GetMonitorRect([MarshalAs(UnmanagedType.LPWStr)]string id, out Rect r);
+              void SetBackgroundColor(uint c);
+              uint GetBackgroundColor();
+              void SetPosition(int value);
+              int GetPosition();
+            }
+            [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
+            [StructLayout(LayoutKind.Sequential)] struct Bar {
+              public uint size; public IntPtr handle; public uint msg,edge; public Rect rect; public IntPtr flags;
+            }
+            [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref Bar data);
+            static Paper Get() { return (Paper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
+            public static int AutoHide(){ Bar b = new Bar(); b.size=(uint)Marshal.SizeOf(typeof(Bar)); return (int)(SHAppBarMessage(4,ref b).ToUInt64()&1); }
+            public static int Fit() { var p=Get(); try {return p.GetPosition();} finally {Marshal.FinalReleaseComObject(p);} }
+            public static string Picture(){
+              var p=Get();
+              try {
+                for(uint i=0;i<p.GetMonitorDevicePathCount();i++) {
+                  string id=p.GetMonitorDevicePathAt(i);
+                  Rect r; p.GetMonitorRect(id,out r);
+                  if(r.r>r.l&&r.b>r.t)return p.GetWallpaper(id);
+                }
+              } finally { Marshal.FinalReleaseComObject(p); }
+              throw new InvalidOperationException("Missing screen");
+            }
+            public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
+          }
+          '@
+          $probe = "$env:RUNNER_TEMP\before-donna.jpg"
+          $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
+          function InstallFixture {
+            $pic=New-Object Drawing.Bitmap 800,500
+            $context=[Drawing.Graphics]::FromImage($pic)
+            $context.Clear([Drawing.Color]::CornflowerBlue)
+            $context.Dispose()
+            $pic.Save($probe,[Drawing.Imaging.ImageFormat]::Jpeg)
+            $pic.Dispose()
+            $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+            if (!(Test-Path $key)) { $null=New-Item -Path $key -Force }
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+            [DonnaRecoveryProbe]::Prepare($probe)
+            Start-Sleep -Seconds 1
+            if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Fixture wallpaper not ready' }
+            Write-Host 'Fixture set. Fit and auto-hide' ([DonnaRecoveryProbe]::Fit()) ([DonnaRecoveryProbe]::AutoHide())
+          }
+          function VerifySaved {
+            if (!(Test-Path "$history\desktop.json")) { throw 'The recovery journal was not created.' }
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.bar -lt 0 -or ($record.bar -band 1) -ne $beforeBar -or $record.fit -ne 2 -or $record.screens.Count -lt 1 -or $record.plate -notin 'a','b') { throw 'Incomplete desktop journal' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if ($live -notlike "$history\Art\*\iron*.png") { throw 'Personal image was not applied' }
+            if ([DonnaRecoveryProbe]::Fit() -ne 4 -or [DonnaRecoveryProbe]::AutoHide() -ne 1) { throw 'Expected desktop controls did not apply' }
+            foreach($display in $record.screens){
+              if ($display.original -ne $probe) { throw 'Original path not saved' }
+              $archive="$history\Originals\$($display.copy)"
+              if ((Get-FileHash $archive).Hash -ne (Get-FileHash $probe).Hash) { throw 'Wrong wallpaper bytes saved' }
+            }
+            foreach($p in 'iron','iron-wide') {
+              $variant="$history\Art\$($record.plate)\$p.png"
+              $template="$root\resources\native\papers\$p.png"
+              if ((Get-FileHash $variant).Hash -eq (Get-FileHash $template).Hash) { throw 'Unmodified reactor template' }
+              $img=[Drawing.Image]::FromFile($variant)
+              if ($img.Width -notin 3440,3928 -or $img.Height -notin 1440,1964) { throw 'Wrong engraving size' }
+              $img.Dispose()
+            }
+            Write-Host 'Verified per-display backups, both personalised files, position and auto-hide.'
+          }
+          function VerifyRestored {
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.fit -ne -1 -or $record.bar -ne -1 -or $record.screens.Count -ne 0) { throw 'Recovery still pending' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if (!(Test-Path $live) -or (Get-FileHash $live).Hash -ne $beforeHash -or [DonnaRecoveryProbe]::Fit() -ne 2 -or [DonnaRecoveryProbe]::AutoHide() -ne $beforeBar) { throw 'Picture bytes, fit or taskbar not restored' }
+            Write-Host 'Verified original live wallpaper bytes, picture fit and taskbar restored.'
+          }
+
+          InstallFixture
+          $beforeHash=(Get-FileHash $probe).Hash
+          $beforeBar=[DonnaRecoveryProbe]::AutoHide()
+          @'
+          const assert = require('node:assert/strict')
+          const path = require('node:path')
+          const {Bridge} = require('./Windows/app/windows.cjs')
+          const bridge = new Bridge(path.join(process.env.LOCALAPPDATA,'Programs','Donna Desk','resources','native','DonnaHost.exe'))
+          ;(async()=>{
+            try{
+              await bridge.connect()
+              for (const name of ['June','Riley']) {
+                const status = await bridge.request('personalise',{name,theme:'iron',desktop:true,hood:true},60000)
+                assert(status.wallpaper && status.taskbar)
+                assert.notEqual(status.plate, bridge.previous)
+                bridge.previous=status.plate
+              }
+            } finally { await bridge.stop() }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Reapplying for uninstall failed' }
+          VerifySaved
+          # Move only this disposable picture to verify fallback to the saved bytes.
+          Move-Item -LiteralPath $probe -Destination "$probe.moved"
           $un = Start-Process -FilePath "$root\Uninstall Donna Desk.exe" -ArgumentList '/S' -Wait -PassThru
           if ($un.ExitCode -ne 0) { throw "Uninstaller exit $($un.ExitCode)" }
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
@@ -354,6 +586,7 @@ jobs:
           if ((Get-Content "$profile\probe.txt") -ne 'kept') { throw 'Profile not retained' }
           if ((Get-Content "$profile\Before upgrade.txt") -ne 'Profile preserved') { throw 'Existing profile lost on removal' }
           if ((Get-Content "$root\Unmanaged sample.txt") -ne 'Unmanaged file preserved') { throw 'Unmanaged file lost on removal' }
+          VerifyRestored
           Write-Host 'Removed installed components, kept profile and unrelated file.'
       - name: Run application logic tests on Windows
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
@@ -371,10 +604,10 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            digest: 2aada1ba449346281b2a844ecdcd6acae70db095b5a4a1ee8d0dec78d81a6f2b
+            digest: 3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f
           - os: windows-11-arm
             target: arm64
-            digest: 51a2df5a3d98d66eeac05ac5674aa89fbb6ac63ede5033cf7ce95735f45f9061
+            digest: 4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     env:
@@ -384,19 +617,25 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Fetch and check the exact public release
+      - name: Verify the staged candidate against the exact local digests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.5.0-preview.2/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            if ($root -like '*5.5.0-preview.1/*') {
+              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            } else {
+              gh release download donna-desk-v5.7.0-preview.4 --repo tvrkgroup/wowmindz --pattern $name --output $file
+            }
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.5.0-preview.2-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" setup.exe $env:HASH
       - name: Protect a pre-existing folder and check the real setup wizard
         run: |
           $ErrorActionPreference = 'Stop'
