@@ -66,7 +66,7 @@ jobs:
           node --version
           node .\Windows\tests\windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk"
           if ($LASTEXITCODE -ne 0) { throw 'Companion checks failed' }
-      - name: Launch, switch themes in both directions, open Files and quit
+      - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -104,6 +104,37 @@ jobs:
             Write-Host "Activated $name"
             Start-Sleep -Milliseconds 600
           }
+          function FillText([string]$name,[string]$text) {
+            $ctrl = FindControl $name
+            $edit = $ctrl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+            $edit.SetValue($text)
+            Start-Sleep -Milliseconds 1100
+            Write-Host "Entered sample text in $name"
+          }
+          function NativeDialog([string]$action) {
+            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $action)
+            $until = [DateTime]::UtcNow.AddSeconds(15)
+            do {
+              foreach ($w in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+                if ($w.Current.ClassName -ne '#32770') { continue }
+                $button = $w.FindFirst($scope::Descendants,$filter)
+                if ($button) {
+                  $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Milliseconds 1400
+                  Write-Host "Confirmed Donna dialog $action"
+                  return
+                }
+              }
+              Start-Sleep -Milliseconds 250
+            } while ([DateTime]::UtcNow -lt $until)
+            throw "Expected Donna dialog missing: $action"
+          }
+          function ReadSample {
+            $data = Get-Content -Raw -Encoding UTF8 $prefs | ConvertFrom-Json
+            if ($data.tray[0].value -ne 'Share this sample between displays') { throw 'Tray did not persist' }
+            if ($data.notes[0].text -ne 'Sample for recovery') { throw 'Scratchpad did not persist' }
+            Write-Host 'Tray and notes persisted in the local profile.'
+          }
           $switchControl = FindControl 'Switch to Dr Doom' 45
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
           $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
@@ -115,17 +146,60 @@ jobs:
           }
           Activate 'Donna Files'
           $folder = FindControl 'New folder'
+          Activate 'Apps'
+          $searchApps = FindControl 'Search apps'
+          Activate 'File Tray'
+          Activate 'Text or link'
+          FillText 'Text or web link' 'Share this sample between displays'
+          Activate 'Save'
+          Activate 'Scratchpad'
+          Activate 'New note'
+          FillText 'Note content' 'Sample for recovery'
+          ReadSample
           Activate 'Settings'
+          $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
+          if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
+          $toggle = FindControl 'Open in Donna Files'
+          $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+          NativeDialog 'Enable'
+          if (!(Test-Path "$entry\command")) { throw 'Explorer action missing' }
+          $expected = '"' + $root + '\Donna Desk.exe" --folder "%1"'
+          if ((Get-Item "$entry\command").GetValue('') -ne $expected) { throw 'Wrong folder action' }
+          Write-Host 'Opt-in Explorer folder action verified.'
+          Activate 'Restore'
+          NativeDialog 'Restore'
+          Start-Sleep -Seconds 2
+          if (Test-Path $entry) { throw 'Restore left the Explorer menu' }
+          $current = Get-Content -Raw $prefs | ConvertFrom-Json
+          if (!$current.prefs.pause -or $current.prefs.island -or $current.prefs.edge) { throw 'Desktop features still on' }
+          ReadSample
+          Write-Host 'Restore Windows removed folder action and paused the desktop.'
           Activate 'Quit'
           if (!$app.WaitForExit(18000)) { throw 'App did not close' }
           if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
           Write-Host 'Switches, file browser and normal exit OK.'
+          tar.exe -xf .\portable.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          $app = Start-Process -FilePath (Resolve-Path '.\Donna Desk\Donna Desk.exe').Path -ArgumentList '--force-renderer-accessibility' -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
+          Activate 'Scratchpad'
+          $storedNote = FindControl 'Note content'
+          if ($storedNote.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Sample for recovery') { throw 'Note missing after portable restart' }
+          ReadSample
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Portable shutdown error' }
+          Write-Host 'Portable startup, saved content and normal exit OK.'
       - name: Match the entire installed app with the portable build
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          tar.exe -xf .\portable.zip
-          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          if (!(Test-Path '.\Donna Desk\Donna Desk.exe')) {
+            tar.exe -xf .\portable.zip
+            if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          }
           $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
           $portable = (Resolve-Path '.\Donna Desk').Path
           $files = Get-ChildItem -LiteralPath $portable -Recurse -File
