@@ -72,6 +72,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Add-Type -AssemblyName UIAutomationClient
           Add-Type -AssemblyName UIAutomationTypes
+          Add-Type -AssemblyName System.Windows.Forms
           $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
           $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
           $uia = [System.Windows.Automation.AutomationElement]
@@ -90,7 +91,8 @@ jobs:
                     $supported = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
                     $edit = $needed -eq 'Value' -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit
                     $switchTarget = $needed -eq 'Toggle' -and ($control.Current.IsKeyboardFocusable -or $control.GetCurrentPropertyValue($uia::IsTogglePatternAvailableProperty) -or $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty))
-                    if ($edit -or $switchTarget) {
+                    $press = $needed -eq 'Button' -and $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
+                    if ($edit -or $switchTarget -or $press) {
                       Write-Host 'Using' $name $control.Current.ControlType.ProgrammaticName ($supported -join ' ')
                       return $control
                     }
@@ -107,10 +109,19 @@ jobs:
             throw "Control unavailable: $name"
           }
           function Activate([string]$name) {
-            $control = FindControl $name
-            $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-            Write-Host "Activated $name"
-            Start-Sleep -Milliseconds 600
+            for ($attempt=0; $attempt -lt 3; $attempt++) {
+              $control = FindControl $name 14 "Button"
+              try {
+                $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Write-Host "Activated $name"
+                Start-Sleep -Milliseconds 1100
+                return
+              } catch [System.Windows.Automation.ElementNotAvailableException] {
+                Write-Host "Waiting for the control to finish rendering: $name"
+                Start-Sleep -Milliseconds 600
+              }
+            }
+            throw "Unstable control: $name"
           }
           function FillText([string]$name,[string]$text) {
             $ctrl = FindControl $name 12 'Value'
@@ -133,9 +144,18 @@ jobs:
                 foreach ($dialog in $w.FindAll($scope::Descendants, $dialogFilter)) { $dialogs += $dialog }
                 foreach ($dlg in $dialogs) {
                   if ($dlg.Current.ProcessId -ne $app.Id) { continue }
-                  $button = $dlg.FindFirst($scope::Descendants,$filter)
-                  if ($button -and $button.Current.IsEnabled) {
-                    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  foreach ($button in $dlg.FindAll($scope::Descendants,$filter)) {
+                    if (!$button.Current.IsEnabled -or $button.Current.ProcessId -ne $app.Id) { continue }
+                    $invoke = $null
+                    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                      $invoke.Invoke()
+                    } elseif ($button.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $button.Current.IsKeyboardFocusable) {
+                      $button.SetFocus()
+                      Start-Sleep -Milliseconds 250
+                      $focused = $uia::FocusedElement
+                      if ($focused.Current.ProcessId -ne $app.Id -or $focused.Current.Name -ne $action -or !$button.Current.HasKeyboardFocus) { throw "Wrong focus in the test dialog" }
+                      [System.Windows.Forms.SendKeys]::SendWait('{SPACE}')
+                    } else { continue }
                     Start-Sleep -Milliseconds 1400
                     Write-Host "Confirmed Donna dialog $action"
                     return
@@ -157,6 +177,7 @@ jobs:
             Write-Host 'Tray and notes persisted in the local profile.'
           }
           $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
           $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
           foreach ($target in 'doom','iron') {
@@ -192,6 +213,7 @@ jobs:
           $expected = '"' + $root + '\Donna Desk.exe" --folder "%1"'
           if ((Get-Item "$entry\command").GetValue('') -ne $expected) { throw 'Wrong folder action' }
           Write-Host 'Opt-in Explorer folder action verified.'
+          Start-Sleep -Seconds 2
           Activate 'Restore'
           NativeDialog 'Restore'
           Start-Sleep -Seconds 2
@@ -209,6 +231,7 @@ jobs:
           $app = Start-Process -FilePath (Resolve-Path '.\Donna Desk\Donna Desk.exe').Path -ArgumentList '--force-renderer-accessibility' -PassThru
           $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
           $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
           Activate 'Scratchpad'
           $storedNote = FindControl 'Note content' 15 'Value'
