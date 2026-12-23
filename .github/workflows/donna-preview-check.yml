@@ -2,8 +2,7 @@ name: Donna Desk Windows package check
 on:
   push:
     branches: ['codex/donna-win-550p1']
-permissions:
-  contents: read
+permissions: {}
 jobs:
   install:
     name: Upgrade, folder handoff and recovery (${{ matrix.target }})
@@ -28,20 +27,14 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Verify the staged candidate against the exact local digests
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch and check the exact public release
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
           $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            if ($root -like '*5.5.0-preview.1/*') {
-              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
-            } else {
-              gh release download donna-desk-v5.7.0-preview.4 --repo tvrkgroup/wowmindz --pattern $name --output $file
-            }
+            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
@@ -617,20 +610,14 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Verify the staged candidate against the exact local digests
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Fetch and check the exact public release
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
           $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            if ($root -like '*5.5.0-preview.1/*') {
-              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
-            } else {
-              gh release download donna-desk-v5.7.0-preview.4 --repo tvrkgroup/wowmindz --pattern $name --output $file
-            }
+            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
