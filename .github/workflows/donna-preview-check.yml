@@ -1,0 +1,137 @@
+name: Donna Desk Windows package check
+on:
+  push:
+    branches: ['codex/donna-win-550p1']
+permissions: {}
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: x64
+            digest: 6b8e6da11822e5030675bc98435d1db6d2a31923f07d0c3735f0a9a3101d2ab4
+          - os: windows-11-arm
+            target: arm64
+            digest: a4679cc2d17572843670dd17f785d769cee8e04038395fc8de2c4ad7cebc6275
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      ARCH: ${{ matrix.target }}
+      HASH: ${{ matrix.digest }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Fetch and check the exact public release
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.5.0-preview.1/'
+          function Fetch([string]$name, [string]$file, [string]$hash) {
+            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
+            Write-Host "Verified $name"
+          }
+          Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip f02588e9dd7d29ed72c711a840c0a7d89bb6884b5ebd6a8c3ab3e583e9388f39
+          tar.exe -xf .\src.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+      - name: Install for this account and check Start and Installed apps
+        id: unpack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if (Test-Path $root) { throw 'This check needs an empty location' }
+          $setup = Start-Process -FilePath .\setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup returned $($setup.ExitCode)" }
+          foreach ($file in 'Donna Desk.exe','resources\native\DonnaHost.exe','Uninstall Donna Desk.exe','Donna-Installation.ini') {
+            if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
+          }
+          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
+          if ($key.DisplayVersion -ne '5.5.0.1' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
+          if (!(Test-Path $start)) { throw 'Missing Start link' }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
+          Write-Host 'Per-user installer, shortcut, registry and helpers OK.'
+      - name: Native companion, folders, monitors, memory and power policy
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version
+          node .\Windows\tests\windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if ($LASTEXITCODE -ne 0) { throw 'Companion checks failed' }
+      - name: Launch, switch themes in both directions, open Files and quit
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
+          $uia = [System.Windows.Automation.AutomationElement]
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $scope = [System.Windows.Automation.TreeScope]
+          function FindControl([string]$name,[int]$seconds = 18) {
+            $limit = [DateTime]::UtcNow.AddSeconds($seconds)
+            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $name)
+            do {
+              if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
+              $windows = $uia::RootElement.FindAll($scope::Children, $processFilter)
+              foreach ($win in $windows) {
+                try {
+                  $control = $win.FindFirst($scope::Descendants, $filter)
+                  if ($control) { return $control }
+                } catch [System.Windows.Automation.ElementNotAvailableException] {}
+              }
+              Start-Sleep -Milliseconds 300
+            } while ([DateTime]::UtcNow -lt $limit)
+            foreach ($win in $windows) {
+              Write-Host 'Donna window:' $win.Current.Name $win.Current.ClassName
+              $elements = $win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+              $elements | Select-Object -First 30 | ForEach-Object { Write-Host $_.Current.ControlType.ProgrammaticName $_.Current.Name }
+            }
+            throw "Control unavailable: $name"
+          }
+          function Activate([string]$name) {
+            $control = FindControl $name
+            $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Write-Host "Activated $name"
+            Start-Sleep -Milliseconds 600
+          }
+          $home = FindControl 'Switch to Dr Doom' 45
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
+          $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
+          foreach ($target in 'doom','iron') {
+            if ($target -eq 'doom') { Activate 'Switch to Dr Doom' } else { Activate 'Switch to Iron Man' }
+            Start-Sleep -Seconds 5
+            if ((Get-Content -Raw $prefs | ConvertFrom-Json).theme -ne $target) { throw "Theme mismatch: $target" }
+            Write-Host "Persisted theme $target"
+          }
+          Activate 'Donna Files'
+          $folder = FindControl 'New folder'
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000)) { throw 'App did not close' }
+          if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
+          Write-Host 'Switches, file browser and normal exit OK.'
+      - name: Exercise the uninstaller and verify profile retention
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          $profile = "$env:LOCALAPPDATA\Donna Desk\Profile"
+          $null = New-Item -ItemType Directory -Force $profile
+          Set-Content "$profile\probe.txt" -Value 'kept'
+          $left = Get-Process -Name 'Donna Desk','DonnaHost' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" }
+          if ($left) { $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+          $un = Start-Process -FilePath "$root\Uninstall Donna Desk.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0) { throw "Uninstaller exit $($un.ExitCode)" }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
+          for ($i=0; $i -lt 30 -and (Test-Path "$root\Donna Desk.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if ((Test-Path $key) -or (Test-Path $start) -or (Test-Path "$root\Donna Desk.exe") -or (Test-Path "$root\resources\native\DonnaHost.exe")) { throw 'Uninstall left application files or registration' }
+          if ((Get-Content "$profile\probe.txt") -ne 'kept') { throw 'Profile not retained' }
+          Write-Host 'Removed installed components, kept profile.'
