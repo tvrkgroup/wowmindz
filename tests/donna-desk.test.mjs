@@ -12,7 +12,7 @@ const { outputText } = ts.transpileModule(source, {
 const { GET } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
 const origin = "https://dd.wowmindz.com/";
 const productHeader = { "content-type": "text/html; charset=utf-8", "x-wowmindz-product": "donna-desk" };
-const release = "https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.5.0-preview.1/";
+const release = "https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.5.0-preview.2/";
 
 test("the WowMindz download link accepts only a live Donna Desk page", async t => {
   const check = t.mock.method(globalThis, "fetch", async () => new Response(null, { headers: productHeader }));
@@ -43,6 +43,9 @@ test("failures, redirects and unrecognised sites keep the real installer links o
     assert.match(result.headers.get("content-type"), /^text\/html/);
     const page = await result.text();
     assert.ok(page.includes('rel="canonical" href="https://www.wowmindz.com/donna-desk"'));
+    assert.ok(page.includes("5.5.0 PREVIEW 2"));
+    assert.ok(page.includes("Quit any running copy"));
+    assert.ok(!page.includes("5.5.0-preview.1"));
     const files = Array.from(page.matchAll(/href="([^"]+)" download="([^"]+)"/g));
     assert.equal(files.length, 8);
     assert.equal(new Set(files.map(x => x[2])).size, 6);
