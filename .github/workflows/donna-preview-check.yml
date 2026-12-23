@@ -77,7 +77,7 @@ jobs:
           $uia = [System.Windows.Automation.AutomationElement]
           $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
           $scope = [System.Windows.Automation.TreeScope]
-          function FindControl([string]$name,[int]$seconds = 18) {
+          function FindControl([string]$name,[int]$seconds = 18,[string]$needed = '') {
             $limit = [DateTime]::UtcNow.AddSeconds($seconds)
             $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $name)
             do {
@@ -85,8 +85,14 @@ jobs:
               $windows = $uia::RootElement.FindAll($scope::Children, $processFilter)
               foreach ($win in $windows) {
                 try {
-                  $control = $win.FindFirst($scope::Descendants, $filter)
-                  if ($control) { return $control }
+                  foreach ($control in $win.FindAll($scope::Descendants, $filter)) {
+                    if (!$needed) { return $control }
+                    $supported = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+                    if ($needed -eq 'Value' -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) {
+                      Write-Host 'Using' $name $control.Current.ControlType.ProgrammaticName ($supported -join ' ')
+                      return $control
+                    }
+                  }
                 } catch [System.Windows.Automation.ElementNotAvailableException] {}
               }
               Start-Sleep -Milliseconds 300
@@ -105,9 +111,12 @@ jobs:
             Start-Sleep -Milliseconds 600
           }
           function FillText([string]$name,[string]$text) {
-            $ctrl = FindControl $name
-            $edit = $ctrl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-            $edit.SetValue($text)
+            $ctrl = FindControl $name 12 'Value'
+            $ctrl.SetFocus()
+            $edit = $null
+            if ($ctrl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$edit)) {
+              $edit.SetValue($text)
+            } else { throw "No value pattern on $name" }
             Start-Sleep -Milliseconds 1100
             Write-Host "Entered sample text in $name"
           }
@@ -160,7 +169,10 @@ jobs:
           $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
           if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
           $toggle = FindControl 'Open in Donna Files'
-          $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+          $choice = $null
+          if ($toggle.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$choice)) { $choice.Toggle() }
+          elseif ($toggle.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$choice)) { $choice.Invoke() }
+          else { throw 'Explorer action did not expose a switch' }
           NativeDialog 'Enable'
           if (!(Test-Path "$entry\command")) { throw 'Explorer action missing' }
           $expected = '"' + $root + '\Donna Desk.exe" --folder "%1"'
@@ -185,7 +197,7 @@ jobs:
           $switchControl = FindControl 'Switch to Dr Doom' 45
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
           Activate 'Scratchpad'
-          $storedNote = FindControl 'Note content'
+          $storedNote = FindControl 'Note content' 15 'Value'
           if ($storedNote.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Sample for recovery') { throw 'Note missing after portable restart' }
           ReadSample
           Activate 'Settings'
