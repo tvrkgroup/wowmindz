@@ -62,39 +62,57 @@ jobs:
           $all = [System.Windows.Automation.Condition]::TrueCondition
           $wizard = Start-Process -FilePath .\setup.exe -PassThru
           $filter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$wizard.Id)
-          $limit = [DateTime]::UtcNow.AddMinutes(5)
+          $limit = [DateTime]::UtcNow.AddSeconds(70)
           $started = $false
           $finished = $false
-          $lastControls = ''
+          $lastControls = 'unknown'
+          $lastHandle = -1
+          $lastPress = ''
           do {
+            $wizard.Refresh()
             if ($wizard.HasExited) { throw "Unexpected setup exit $($wizard.ExitCode)" }
-            foreach ($dialog in $uia::RootElement.FindAll($scope::Children,$filter)) {
-              if ($dialog.Current.ClassName -ne '#32770' -or $dialog.Current.Name -notmatch 'Donna Desk') { continue }
+            $handle = $wizard.MainWindowHandle
+            $owned = $uia::RootElement.FindAll($scope::Children,$filter)
+            if ($handle.ToInt64() -ne $lastHandle) {
+              $lastHandle = $handle.ToInt64()
+              Write-Host 'Setup windows' $owned.Count $wizard.MainWindowTitle $lastHandle
+            }
+            $windows = @($owned | ForEach-Object { $_ })
+            if ($windows.Count -eq 0 -and $lastHandle -ne 0) { $windows = @($uia::FromHandle($handle)) }
+            foreach ($dialog in $windows) {
+              if ($dialog.Current.ProcessId -ne $wizard.Id) { continue }
               $parts = $dialog.FindAll($scope::Descendants,$all)
-              $buttons = @($parts | Where-Object { $_.Current.IsEnabled -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button })
-              $labels = ($buttons|ForEach-Object { $_.Current.Name }) -join ' / '
-              if ($labels -ne $lastControls) { Write-Host 'Setup page' $dialog.Current.Name $labels; $lastControls = $labels }
-              foreach ($button in $buttons) {
+              $labels = $dialog.Current.ClassName + ' / ' + $dialog.Current.Name + ' / ' + (($parts | Where-Object { $_.Current.ClassName -match 'Button' } | ForEach-Object { "$($_.Current.Name) ($($_.Current.AutomationId) $($_.Current.IsEnabled))" }) -join ' / ')
+              if ($labels -ne $lastControls) {
+                Write-Host 'Setup page' $labels
+                ($parts | Where-Object { $_.Current.ClassName -match 'Button|Static' }) | Select-Object -First 14 | ForEach-Object { Write-Host 'Setup item' $_.Current.ControlType.ProgrammaticName $_.Current.ClassName $_.Current.AutomationId ($_.Current.Name -replace '[\n\r]+',' ') }
+                $lastControls = $labels
+              }
+              foreach ($button in $parts) {
                 $label = ($button.Current.Name -replace '[&><\s]','')
-                if ($label -notin @('Next','Install','Finish')) { continue }
+                if ($label -notin @('Next','Install','Finish') -or $label -eq $lastPress) { continue }
+                if (!$button.Current.IsEnabled -or $button.Current.ProcessId -ne $wizard.Id) { continue }
+                if ($button.Current.ClassName -notmatch 'Button' -and $button.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
                 if ($label -eq 'Finish') {
                   if (!$started) { throw 'Skipped install page' }
                   $launch = $parts | Where-Object { ($_.Current.Name -replace '&','') -eq 'Open Donna Desk' } | Select-Object -First 1
                   if (!$launch) { throw 'No launch checkbox on the finish page' }
                   $toggle = $null
-                  if ($launch.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
-                    if ($toggle.Current.ToggleState.ToString() -ne 'On') { throw 'Open Donna Desk not selected by default' }
-                  }
+                  if ($launch.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and $toggle.Current.ToggleState.ToString() -ne 'On') { throw 'Open Donna Desk not selected by default' }
                   $finished = $true
-                } else { $started = $true }
+                } else {
+                  $started = $true
+                  $limit = [DateTime]::UtcNow.AddMinutes(4)
+                }
                 $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                $lastPress = $label
                 Write-Host "Activated Setup $label"
-                Start-Sleep -Milliseconds 1400
+                Start-Sleep -Milliseconds 1850
                 break
               }
               if ($finished) { break }
             }
-            Start-Sleep -Milliseconds 350
+            Start-Sleep -Milliseconds 650
           } while (!$finished -and [DateTime]::UtcNow -lt $limit)
           if (!$finished -or !$wizard.WaitForExit(25000) -or $wizard.ExitCode -ne 0) { throw 'Interactive setup did not finish' }
           if ((Get-Content "$safety\Before setup.txt") -ne 'Keep this sample') { throw 'Unexpected data change' }
