@@ -15,7 +15,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata(
   "/services",
   "Services & Products",
-  "Explore WowMindz websites, apps and automation, LexaMent and its EdLexa, MedLexa and BldLexa divisions, and Donna Desk for Windows 11.",
+  "Explore WowMindz websites, apps and automation, LexaMent and its EdLexa, MedLexa and BldLexa divisions, and Donna Desk for Mac and Windows 11.",
 );
 
 const divisions = [
@@ -84,7 +84,7 @@ export default async function ServicesPage() {
               <em>Built around you.</em>
             </h1>
             <p className={styles.intro}>
-              We build websites, apps and tools for the way your team works. Explore our client projects, LexaMent and Donna Desk for Windows.
+              We build websites, apps and tools for the way your team works. Explore our client projects, LexaMent and Donna Desk for Mac and Windows.
             </p>
             <div className={styles.actions}>
               <Link href="/contact" className="button">

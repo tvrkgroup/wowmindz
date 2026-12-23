@@ -11,8 +11,8 @@ const { outputText } = ts.transpileModule(source, {
 });
 const { GET } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
 const origin = "https://dd.wowmindz.com/";
-const productHeader = { "content-type": "text/html; charset=utf-8", "x-wowmindz-product": "donna-desk" };
-const release = "https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.6.0-preview.3/";
+const productHeader = { "content-type": "text/html; charset=utf-8", "x-wowmindz-product": "donna-desk", "x-wowmindz-release": "5.7.0-preview.4" };
+const release = "https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/";
 
 test("the WowMindz download link accepts only a live Donna Desk page", async t => {
   const check = t.mock.method(globalThis, "fetch", async () => new Response(null, { headers: productHeader }));
@@ -33,6 +33,7 @@ test("failures, redirects and unrecognised sites keep the real installer links o
     () => new Response(null, { status: 302, headers: { ...productHeader, location: origin } }),
     () => new Response(null, { headers: { "content-type": "text/html" } }),
     () => new Response(null, { headers: { ...productHeader, "content-type": "text/plain" } }),
+    () => new Response(null, { headers: { ...productHeader, "x-wowmindz-release": "5.6.0-preview.3" } }),
   ];
   let index = 0;
   t.mock.method(globalThis, "fetch", async () => cases[index++]());
@@ -43,15 +44,20 @@ test("failures, redirects and unrecognised sites keep the real installer links o
     assert.match(result.headers.get("content-type"), /^text\/html/);
     const page = await result.text();
     assert.ok(page.includes('rel="canonical" href="https://www.wowmindz.com/donna-desk"'));
-    assert.ok(page.includes("5.6.0 PREVIEW 3"));
+    assert.equal(result.headers.get("x-wowmindz-release"), "5.7.0-preview.4");
+    assert.ok(page.includes("5.7.0 PREVIEW 4"));
+    assert.ok(page.includes('id="personalName"') && page.includes('maxlength="12"'));
+    assert.ok(page.includes("Restore and quit") && page.includes("Restore Windows"));
+    assert.ok(page.includes("not notarized") && page.includes("unsigned"));
     assert.ok(page.includes('data-template="impact" aria-pressed="true"'));
     assert.ok(page.includes('data-template="original" aria-pressed="false"'));
     assert.ok(page.includes('aria-label="Transition template"'));
     assert.ok(page.includes("Quit any running copy"));
     assert.ok(!page.includes("5.5.0-preview.2"));
     const files = Array.from(page.matchAll(/href="([^"]+)" download="([^"]+)"/g));
-    assert.equal(files.length, 8);
-    assert.equal(new Set(files.map(x => x[2])).size, 6);
+    assert.equal(files.length, 15);
+    assert.equal(new Set(files.map(x => x[2])).size, 12);
+    assert.equal(files.filter(match => match[2].endsWith("-Mac-arm64.dmg")).length, 2);
     for (const [, href, name] of files) assert.equal(href, release + name);
     for (const arch of ["x64", "arm64"]) {
       assert.equal(files.filter(match => match[2].endsWith(arch + "-Setup.exe")).length, 2);

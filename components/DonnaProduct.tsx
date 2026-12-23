@@ -14,13 +14,13 @@ export default function DonnaProduct({ className = "" }: { className?: string })
           <p className="eyebrow">Our products</p>
           <h2 id="donna-title">Donna Desk</h2>
           <p className={styles.description}>
-            Drop a file into the tray on one screen and pick it up on the other.
-            Keep notes, favourite apps and a focus timer within reach on both.
+            Engrave your name on the reactor and switch between Iron Man and Dr Doom.
+            Keep your apps, focus timer and file tray within reach on every display.
           </p>
           <a className="button" href="/donna-desk">
             Download Donna Desk <Arrow direction="up-right" />
           </a>
-          <p className={styles.detail}>Windows 11 preview for x64 and Arm64</p>
+          <p className={styles.detail}>Preview for Mac with Apple silicon and Windows 11</p>
         </div>
         <div className={styles.preview}>
           <img
