@@ -123,26 +123,30 @@ jobs:
             Write-Host "Entered sample text in $name"
           }
           function NativeDialog([string]$action) {
+            $dialogFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ClassNameProperty,'#32770')
             $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $action)
-            $until = [DateTime]::UtcNow.AddSeconds(15)
+            $until = [DateTime]::UtcNow.AddSeconds(13)
             do {
               foreach ($w in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
-                if ($w.Current.ClassName -ne '#32770') { continue }
-                $button = $w.FindFirst($scope::Descendants,$filter)
-                if ($button) {
-                  $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                  Start-Sleep -Milliseconds 1400
-                  Write-Host "Confirmed Donna dialog $action"
-                  return
+                $dialogs = @()
+                if ($w.Current.ClassName -eq '#32770') { $dialogs += $w }
+                foreach ($dialog in $w.FindAll($scope::Descendants, $dialogFilter)) { $dialogs += $dialog }
+                foreach ($dlg in $dialogs) {
+                  if ($dlg.Current.ProcessId -ne $app.Id) { continue }
+                  $button = $dlg.FindFirst($scope::Descendants,$filter)
+                  if ($button -and $button.Current.IsEnabled) {
+                    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Milliseconds 1400
+                    Write-Host "Confirmed Donna dialog $action"
+                    return
+                  }
                 }
               }
-              Start-Sleep -Milliseconds 250
+              Start-Sleep -Milliseconds 280
             } while ([DateTime]::UtcNow -lt $until)
             foreach ($w in $uia::RootElement.FindAll($scope::Children,$processFilter)) {
-              Write-Host 'Donna window:' $w.Current.Name $w.Current.ClassName
-              if ($w.Current.ClassName -eq '#32770') {
-                $w.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { Write-Host $_.Current.Name }
-              }
+              Write-Host 'Donna window:' $w.Current.Name $w.Current.ClassName $w.Current.IsEnabled
+              $w.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match 'Enable|Restore|Donna Files|Cancel|folder action|connect' -or $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Window } | ForEach-Object { Write-Host 'Candidate:' $_.Current.ClassName $_.Current.Name $_.Current.FrameworkId $_.Current.IsEnabled }
             }
             throw "Expected Donna dialog missing: $action"
           }
@@ -177,6 +181,8 @@ jobs:
           $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
           if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
           $toggle = FindControl 'Open in Donna Files' 14 'Toggle'
+          $toggle.SetFocus()
+          Start-Sleep -Milliseconds 350
           $choice = $null
           if ($toggle.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$choice)) { $choice.Toggle() }
           elseif ($toggle.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$choice)) { $choice.Invoke() }
