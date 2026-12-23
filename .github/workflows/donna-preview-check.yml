@@ -11,9 +11,11 @@ jobs:
         include:
           - os: windows-2025
             target: x64
+            portable: c1475821877d99ed17f39c4357f349225c7d855bef23a04bf64ee5a7455fa167
             digest: 6b8e6da11822e5030675bc98435d1db6d2a31923f07d0c3735f0a9a3101d2ab4
           - os: windows-11-arm
             target: arm64
+            portable: 441a57df5747e0196ab463455891e8a255ff064002da1cbb6063fd3508996a6d
             digest: a4679cc2d17572843670dd17f785d769cee8e04038395fc8de2c4ad7cebc6275
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
@@ -38,6 +40,7 @@ jobs:
           }
           Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Setup.exe" setup.exe $env:HASH
           Fetch 'Donna-Desk-Windows-Source.zip' src.zip f02588e9dd7d29ed72c711a840c0a7d89bb6884b5ebd6a8c3ab3e583e9388f39
+          Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
           tar.exe -xf .\src.zip
           if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
       - name: Install for this account and check Start and Installed apps
@@ -101,7 +104,7 @@ jobs:
             Write-Host "Activated $name"
             Start-Sleep -Milliseconds 600
           }
-          $home = FindControl 'Switch to Dr Doom' 45
+          $switchControl = FindControl 'Switch to Dr Doom' 45
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
           $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
           foreach ($target in 'doom','iron') {
@@ -117,6 +120,22 @@ jobs:
           if (!$app.WaitForExit(18000)) { throw 'App did not close' }
           if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
           Write-Host 'Switches, file browser and normal exit OK.'
+      - name: Match the entire installed app with the portable build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          tar.exe -xf .\portable.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          $portable = (Resolve-Path '.\Donna Desk').Path
+          $files = Get-ChildItem -LiteralPath $portable -Recurse -File
+          if ($files.Count -lt 90) { throw 'Portable package incomplete' }
+          foreach ($item in $files) {
+            $suffix = $item.FullName.Substring($portable.Length+1)
+            $installed = Join-Path $root $suffix
+            if ((Get-FileHash -LiteralPath $item.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) { throw "Mismatch on $suffix" }
+          }
+          Write-Host 'Compared' $files.Count 'portable files with the installed build.'
       - name: Exercise the uninstaller and verify profile retention
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -135,3 +154,11 @@ jobs:
           if ((Test-Path $key) -or (Test-Path $start) -or (Test-Path "$root\Donna Desk.exe") -or (Test-Path "$root\resources\native\DonnaHost.exe")) { throw 'Uninstall left application files or registration' }
           if ((Get-Content "$profile\probe.txt") -ne 'kept') { throw 'Profile not retained' }
           Write-Host 'Removed installed components, kept profile.'
+      - name: Run application logic tests on Windows
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location .\Windows
+          $tests = @(Get-ChildItem .\tests\*.test.cjs | ForEach-Object { $_.FullName })
+          node --test @tests
+          if ($LASTEXITCODE -ne 0) { throw 'Logic check failed' }
