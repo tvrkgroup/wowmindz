@@ -27,6 +27,7 @@ export default async function Footer() {
           <div>
             <h4>Studio</h4>
             {links.map((link) => <Link key={link.key} href={link.href}>{link.label}</Link>)}
+            <a href="/donna-desk">Donna Desk for Windows</a>
             <a href={LINKEDIN_URL}>LinkedIn</a>
           </div>
           {links.some((link) => link.key === "academics") && (

@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [{ source: "/products/donna-desk", destination: "/donna-desk", permanent: false }];
+  },
   async headers() {
     const headers = [
       { key: "Cache-Control", value: "private, no-store" },

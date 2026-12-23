@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import DonnaProduct from "@/components/DonnaProduct";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { brandLogo } from "@/config/template-config";
@@ -14,7 +15,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata(
   "/services",
   "Services & Products",
-  "Explore websites, apps, marketing and automation from WowMindz, plus the LexaMent platform and its EdLexa, MedLexa and BldLexa divisions.",
+  "Explore WowMindz websites, apps and automation, LexaMent and its EdLexa, MedLexa and BldLexa divisions, and Donna Desk for Windows 11.",
 );
 
 const divisions = [
@@ -83,7 +84,7 @@ export default async function ServicesPage() {
               <em>Built around you.</em>
             </h1>
             <p className={styles.intro}>
-              We build websites, apps and tools for the way your team works. Explore our client projects and our own management platform, LexaMent.
+              We build websites, apps and tools for the way your team works. Explore our client projects, LexaMent and Donna Desk for Windows.
             </p>
             <div className={styles.actions}>
               <Link href="/contact" className="button">
@@ -131,6 +132,9 @@ export default async function ServicesPage() {
           </a>
           <a href="#next">
             <span>03</span> EdLexa tools <Arrow />
+          </a>
+          <a href="#donna-desk">
+            <span>04</span> Donna Desk <Arrow />
           </a>
         </nav>
 
@@ -286,6 +290,10 @@ export default async function ServicesPage() {
               <a className={styles.textLink} href={lexaMentUrl + "help"} target="_blank" rel="noopener noreferrer">Get help <Arrow direction="up-right" /></a>
             </div>
           </aside>
+        </section>
+
+        <DonnaProduct className={styles.product} />
+        <section data-flow className={`container ${styles.outro}`}>
           <div className={styles.closing}>
             <div>
               <p className={styles.kicker}>Built around your next move</p>

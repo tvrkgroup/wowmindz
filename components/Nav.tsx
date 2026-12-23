@@ -142,6 +142,10 @@ export default function Nav() {
               {link.label}
             </Link>
           ))}
+          <Link href="/#donna-desk" onClick={() => setOpen(false)}
+            style={{ ["--item-index" as string]: String(safeLinks.length) }}>
+            Products
+          </Link>
         </nav>
         <div className="mobile-menu-meta">
           <p>{config.tagline}</p>
@@ -173,6 +177,7 @@ export default function Nav() {
                 {link.label}
               </Link>
             ))}
+            <Link href="/#donna-desk">Products</Link>
           </nav>
           <div className="nav-actions">
             {contact && (
