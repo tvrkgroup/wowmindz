@@ -390,6 +390,63 @@ jobs:
           Write-Host 'Verified UI retry changed just the wallpaper. Upgraded hover and prior width both persisted.'
 
           '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaRetry.ps1" -Encoding UTF8
+          @'
+          function FindControl([string]$name,[int]$seconds = 18,[string]$needed = '') {
+            $limit = [DateTime]::UtcNow.AddSeconds($seconds)
+            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $name)
+            do {
+              if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
+              $windows = $uia::RootElement.FindAll($scope::Children, $processFilter)
+              foreach ($win in $windows) {
+                try {
+                  foreach ($control in $win.FindAll($scope::Descendants, $filter)) {
+                    if (!$needed) { return $control }
+                    $supported = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+                    $edit = $needed -eq 'Value' -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit
+                    $switchTarget = $needed -eq 'Toggle' -and ($control.Current.IsKeyboardFocusable -or $control.GetCurrentPropertyValue($uia::IsTogglePatternAvailableProperty) -or $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty))
+                    $press = $needed -eq 'Button' -and $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
+                    if ($edit -or $switchTarget -or $press) {
+                      Write-Host 'Using' $name $control.Current.ControlType.ProgrammaticName ($supported -join ' ')
+                      return $control
+                    }
+                  }
+                } catch [System.Windows.Automation.ElementNotAvailableException] {}
+              }
+              Start-Sleep -Milliseconds 300
+            } while ([DateTime]::UtcNow -lt $limit)
+            foreach ($win in $windows) {
+              Write-Host 'Donna window:' $win.Current.Name $win.Current.ClassName
+              $elements = $win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+              $elements | Select-Object -First 30 | ForEach-Object { Write-Host $_.Current.ControlType.ProgrammaticName $_.Current.Name }
+            }
+            throw "Control unavailable: $name"
+          }
+          function Activate([string]$name) {
+            for ($attempt=0; $attempt -lt 3; $attempt++) {
+              $control = FindControl $name 14 "Button"
+              try {
+                $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Write-Host "Activated $name"
+                Start-Sleep -Milliseconds 1100
+                return
+              } catch [System.Windows.Automation.ElementNotAvailableException] {
+                Write-Host "Waiting for the control to finish rendering: $name"
+                Start-Sleep -Milliseconds 600
+              }
+            }
+            throw "Unstable control: $name"
+          }
+          function FillText([string]$name,[string]$text) {
+            $ctrl = FindControl $name 12 'Value'
+            $ctrl.SetFocus()
+            $edit = $null
+            if ($ctrl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$edit)) {
+              $edit.SetValue($text)
+            } else { throw "No value pattern on $name" }
+            Start-Sleep -Milliseconds 1100
+            Write-Host "Entered sample text in $name"
+          }
+          '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaControls.ps1" -Encoding UTF8
       - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -455,61 +512,7 @@ jobs:
           $uia = [System.Windows.Automation.AutomationElement]
           $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
           $scope = [System.Windows.Automation.TreeScope]
-          function FindControl([string]$name,[int]$seconds = 18,[string]$needed = '') {
-            $limit = [DateTime]::UtcNow.AddSeconds($seconds)
-            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $name)
-            do {
-              if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
-              $windows = $uia::RootElement.FindAll($scope::Children, $processFilter)
-              foreach ($win in $windows) {
-                try {
-                  foreach ($control in $win.FindAll($scope::Descendants, $filter)) {
-                    if (!$needed) { return $control }
-                    $supported = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
-                    $edit = $needed -eq 'Value' -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit
-                    $switchTarget = $needed -eq 'Toggle' -and ($control.Current.IsKeyboardFocusable -or $control.GetCurrentPropertyValue($uia::IsTogglePatternAvailableProperty) -or $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty))
-                    $press = $needed -eq 'Button' -and $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
-                    if ($edit -or $switchTarget -or $press) {
-                      Write-Host 'Using' $name $control.Current.ControlType.ProgrammaticName ($supported -join ' ')
-                      return $control
-                    }
-                  }
-                } catch [System.Windows.Automation.ElementNotAvailableException] {}
-              }
-              Start-Sleep -Milliseconds 300
-            } while ([DateTime]::UtcNow -lt $limit)
-            foreach ($win in $windows) {
-              Write-Host 'Donna window:' $win.Current.Name $win.Current.ClassName
-              $elements = $win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
-              $elements | Select-Object -First 30 | ForEach-Object { Write-Host $_.Current.ControlType.ProgrammaticName $_.Current.Name }
-            }
-            throw "Control unavailable: $name"
-          }
-          function Activate([string]$name) {
-            for ($attempt=0; $attempt -lt 3; $attempt++) {
-              $control = FindControl $name 14 "Button"
-              try {
-                $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Write-Host "Activated $name"
-                Start-Sleep -Milliseconds 1100
-                return
-              } catch [System.Windows.Automation.ElementNotAvailableException] {
-                Write-Host "Waiting for the control to finish rendering: $name"
-                Start-Sleep -Milliseconds 600
-              }
-            }
-            throw "Unstable control: $name"
-          }
-          function FillText([string]$name,[string]$text) {
-            $ctrl = FindControl $name 12 'Value'
-            $ctrl.SetFocus()
-            $edit = $null
-            if ($ctrl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$edit)) {
-              $edit.SetValue($text)
-            } else { throw "No value pattern on $name" }
-            Start-Sleep -Milliseconds 1100
-            Write-Host "Entered sample text in $name"
-          }
+          . "$env:RUNNER_TEMP\DonnaControls.ps1"
           # Task Dialog's DirectUI buttons can lack the Invoke pattern on hosted Windows.
           # Exercise only Donna's actual two-button prompt on this disposable runner.
           Add-Type -TypeDefinition @'
