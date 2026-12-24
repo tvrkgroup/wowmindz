@@ -6,11 +6,13 @@ permissions:
   contents: read
 jobs:
   install:
-    name: Editor foreground and insertion (${{ matrix.target }})
+    name: Local helpers and editor (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
+          - os: windows-2025
+            target: x64
           - os: windows-11-arm
             target: arm64
     runs-on: ${{ matrix.os }}
@@ -54,7 +56,7 @@ jobs:
           node .\Windows\packaging\bridge.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Companion build failed' }
           Copy-Item .\Windows\build\host\DonnaHost.exe "$env:RUNNER_TEMP\TestApp\resources\native\DonnaHost.exe"
-      - name: Real insertion and safe refusal in a disposable editor
+      - name: Real insertion and safe refusal in a disposable editor or refusal under a Windows shell overlay
         if: ${{ !cancelled() && steps.companion.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -65,3 +67,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Test fixture could not compile' }
           node .\Windows\tests\editor-windows.cjs "$env:RUNNER_TEMP\TestApp" "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'Editor targeting check failed' }
+      - name: Prepare local speech and image engines
+        id: helpers
+        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference='Stop'
+          python .\Windows\Runtime\prepare.py $env:ARCH "$env:RUNNER_TEMP\TestApp\resources\native\voice"
+          if ($LASTEXITCODE -ne 0) { throw 'Preparation failed' }
+      - name: Bundled speech, local writing and picture understanding
+        if: ${{ !cancelled() && steps.helpers.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sample = "$env:RUNNER_TEMP\voice-example.wav"
+          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec/samples/jfk.wav' -o "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Test audio unavailable' }
+          node .\Windows\tests\voice-windows.cjs "$env:RUNNER_TEMP\TestApp" "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Offline model check failed' }

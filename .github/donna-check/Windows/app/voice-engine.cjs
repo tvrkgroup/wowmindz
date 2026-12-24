@@ -23,14 +23,22 @@ function wave(audio){
   return Buffer.concat([header,raw])
 }
 class VoiceEngine{
-  constructor(root,profile){
+  constructor(root,profile,hasAVX2=()=>false){
     this.root=root;this.profile=path.join(profile,'Voice')
+    this.hasAVX2=hasAVX2
+    this.compatibility=false
     this.optional=path.join(this.profile,'Qwen3.5-2B-Q4_K_M.gguf')
     this.asr=path.join(root,'speech','whisper-cli.exe')
     this.llm=path.join(root,'writer','llama-completion.exe')
     this.vlm=path.join(root,'writer','llama-mtmd-cli.exe')
     this.jobs=new Map()
     this.verified=''
+  }
+  executable(standard){
+    if(process.arch!=='x64'||this.compatibility||!this.hasAVX2())return standard
+    const dir=path.basename(path.dirname(standard))
+    const fast=path.join(this.root,'avx2',dir,path.basename(standard))
+    return fs.existsSync(fast)?fast:standard
   }
   available(){return [this.asr,this.llm,this.vlm,...['speech.bin','writer.gguf','vision.gguf'].map(k=>path.join(this.root,k))].every(p=>fs.existsSync(p))}
   async large(){
@@ -103,9 +111,9 @@ class VoiceEngine{
         options=['-m',path.join(this.root,'speech.bin'),'-l',args.language,'-nt','-np','-ng','-nf','-bo','1','-bs','1','-t',threads,...(args.translate?['-tr']:[]),'-otxt','-of','-','-f','-']
       }
       requireValue(!job.stopped,'cancelled')
-      const exe=writer?(picture?this.vlm:this.llm):this.asr
-      const env={SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(exe)+path.delimiter+path.join(process.env.SystemRoot||'C:\\Windows','System32'),TEMP:os.tmpdir(),TMP:os.tmpdir(),OMP_NUM_THREADS:threads,GGML_CUDA_DISABLE:'1'}
-      const out=await new Promise((resolve,reject)=>{
+      const standard=writer?(picture?this.vlm:this.llm):this.asr
+      const execute=exe=>new Promise((resolve,reject)=>{
+        const env={SystemRoot:process.env.SystemRoot,WINDIR:process.env.WINDIR,PATH:path.dirname(exe)+path.delimiter+path.join(process.env.SystemRoot||'C:\\Windows','System32'),TEMP:os.tmpdir(),TMP:os.tmpdir(),OMP_NUM_THREADS:threads,GGML_CUDA_DISABLE:'1'}
         const child=job.child=cp.spawn(exe,options,{cwd:path.dirname(exe),windowsHide:true,env,stdio:['pipe','pipe','pipe'],shell:false})
         let text='',overflow=false,timeout=false,diagnostic=''
         const timer=setTimeout(()=>{timeout=true;child.kill()},writer?120000:65000)
@@ -119,6 +127,11 @@ class VoiceEngine{
           clearTimeout(timer)
           if(job.stopped)return reject(Error('cancelled'))
           if(timeout)return reject(Error('The local model timed out. Try a shorter request.'))
+          if(exe!==standard&&!overflow&&code!==null&&(code>>>0)===0xc000001d){
+            // A virtual CPU may advertise AVX2 while hiding another required instruction.
+            this.compatibility=true
+            return resolve(null)
+          }
           if(overflow||code!==0){
             const hint=code===3221225781||code===-1073741515?' A Windows runtime library is missing.':/context length|too long/i.test(diagnostic)?' Try less text.':''
             return reject(Error('Local '+(writer?'writing':'speech')+' stopped ('+code+').'+hint))
@@ -126,6 +139,11 @@ class VoiceEngine{
           resolve(text.trim())
         })
       })
+      let out=await execute(this.executable(standard))
+      if(out===null){
+        requireValue(!job.stopped,'cancelled')
+        out=await execute(standard)
+      }
       return {text:out}
     }finally{
       this.jobs.delete(kind);stdin?.fill(0)

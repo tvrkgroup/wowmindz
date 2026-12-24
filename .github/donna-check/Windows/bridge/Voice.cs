@@ -51,6 +51,9 @@ namespace Donna {
         }
     }
     static partial class WindowOps {
+        [DllImport("kernel32.dll")] static extern bool IsProcessorFeaturePresent(uint feature);
+        // Windows checks that the processor and OS both permit using AVX2.
+        internal static bool HasAvx2(){return IsProcessorFeaturePresent(40);}
         static readonly object editGuard=new object();
         sealed class Editor {
             public string Token,WindowID,Title,Name;

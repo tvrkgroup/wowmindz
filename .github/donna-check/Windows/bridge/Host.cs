@@ -97,7 +97,7 @@ namespace Donna {
                 if(!MoveFile(source,dest))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                 return true;
             }
-            case "hello": WindowOps.Parent(a.I("parent"));return new {version="5.8.0.5",arch=Environment.Is64BitProcess?"64":"32",system=Environment.OSVersion.VersionString,monitors=WindowOps.Monitors(),known=WindowOps.Known(),supportsSpeech=Speech.Available(),awakeUntil};
+            case "hello": WindowOps.Parent(a.I("parent"));return new {version="5.8.0.5",arch=Environment.Is64BitProcess?"64":"32",system=Environment.OSVersion.VersionString,monitors=WindowOps.Monitors(),known=WindowOps.Known(),supportsSpeech=Speech.Available(),avx2=WindowOps.HasAvx2(),awakeUntil};
             case "monitors":return WindowOps.Monitors();
             case "footprint":using(var process=Process.GetCurrentProcess())return process.WorkingSet64;
             case "motion":return new {reduce=!SystemInformation.IsMenuAnimationEnabled||SystemInformation.HighContrast||SystemInformation.TerminalServerSession,saver=WindowOps.BatterySaver(),fullscreen=WindowOps.FullScreens(),idle=LastInput()};

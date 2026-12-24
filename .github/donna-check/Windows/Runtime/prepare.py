@@ -29,7 +29,8 @@ def windows(output,arch):
     kit=root/'windows-kit'
     files=json.loads((kit/'helpers.json').read_text())
     names=['speech/whisper-cli.exe','writer/llama-completion.exe','writer/llama-mtmd-cli.exe']
-    for sub in ['speech','writer']:
+    if arch=='x64':names+=['avx2/'+name for name in names]
+    for sub in ['speech','writer','avx2']:
         target=output/sub
         if target.exists() and any(target.iterdir()):
             raise RuntimeError('Use a fresh '+sub+' folder when staging the static helpers.')

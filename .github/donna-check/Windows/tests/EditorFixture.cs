@@ -10,6 +10,7 @@ class EditorFixture {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point xy);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int max);
     static string Kind(IntPtr window){
         if(window==IntPtr.Zero)return "none";
@@ -18,6 +19,16 @@ class EditorFixture {
         return b.ToString();
     }
     static string diagnosis="";
+    static bool ShellOver(Form form){
+        var h=GetForegroundWindow();
+        if(Kind(h)!="Windows.UI.Core.CoreWindow"||WindowFromPoint(form.PointToScreen(new Point(15,15)))!=h)return false;
+        uint pid;
+        GetWindowThreadProcessId(h,out pid);
+        string process="unknown";
+        try{process=System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;}catch(ArgumentException){}
+        Console.Error.WriteLine("System window covering the test editor: "+process);
+        return true;
+    }
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
     // On hosted Arm desktops, a newly launched GUI sometimes needs an actual click.
     // Limit that to the empty strip of this fixture. Never interact with a different form.
@@ -68,6 +79,10 @@ class EditorFixture {
                 }else if(++attempts>=45){
                     wait.Stop();wait.Dispose();
                     Console.Error.WriteLine("Hosted test desktop "+diagnosis);
+                    if(command=="first"&&shown&&!foreground&&focus&&ShellOver(view)){
+                        Console.WriteLine("BLOCKED SHELL");
+                        return;
+                    }
                     Console.WriteLine("NOT READY shown="+shown+" foreground="+foreground+" focused="+focus+
                         " interactive="+Environment.UserInteractive+" clicked="+clicked+" noWindow="+(GetForegroundWindow()==IntPtr.Zero));
                 }else if(attempts%5==0){

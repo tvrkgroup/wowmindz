@@ -16,13 +16,25 @@ async function run(){
     if(input)test.stdin.write(input+'\n')
     const deadline=AbortSignal.timeout(6500)
     const result=await Promise.race([stream.next(),new Promise((_,reject)=>deadline.addEventListener('abort',()=>reject(Error('Test field timed out'))))])
+    if(!input&&result.value==='BLOCKED SHELL'&&process.arch==='arm64')return 'shell'
     assert.equal(result.value,expected)
     await delay(220)
   }
   const capture=()=>bridge.request('editor',{},4500)
   const insert=(handle,text='ready ')=>bridge.request('insert',{text,handle,restore:false},4500)
   try{
-    await step(null,'OK first')
+    const state=await step(null,'OK first')
+    if(state==='shell'){
+      // Never dismiss a Windows system surface. Check that the production bridge fails closed.
+      const blocked=await capture()
+      assert.equal(blocked.editable,false)
+      assert.equal(blocked.id,'')
+      assert.equal(blocked.title,'')
+      await assert.rejects(insert(blocked.handle),/editable field|copy the text/i)
+      await step('text','TEXT Before after')
+      console.log('::notice title=Arm system overlay::Verified refusal and unchanged text under the Windows shell. Positive foreground insertion needs an interactive Arm desktop.')
+      return
+    }
     const candidate=await capture()
     assert.equal(candidate.title,'Synthetic editor','Only the synthetic foreground window is eligible.')
     assert.equal(candidate.editable,true,'Native editor must be recognised')
