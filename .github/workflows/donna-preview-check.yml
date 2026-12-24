@@ -74,7 +74,7 @@ jobs:
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
           if ((Get-Content "$profilePath\Before upgrade.txt") -ne 'Profile preserved') { throw 'Profile changed on upgrade' }
           if ((Get-Content "$root\Unmanaged sample.txt") -ne 'Unmanaged file preserved') { throw 'Other file removed by setup' }
-          Write-Host 'Verified upgrade from Preview 4, existing files, Start shortcut and registration.'
+          Write-Host 'Verified upgrade from Preview 5, existing files, Start shortcut and registration.'
       - name: Native companion, folders, monitors, memory and power policy
         run: |
           $ErrorActionPreference = 'Stop'
@@ -230,14 +230,67 @@ jobs:
         run: |
           @'
           # Only on the disposable, hosted test desktop.
+          param([double]$Scale=1)
           if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Expected the installed app on a hosted runner' }
           if (!$applied.prefs.islandHover -or !$applied.prefs.desktopShelf -or !$applied.prefs.folders) { throw 'First-run Donna layout is incomplete.' }
+          if (!('DonnaHoverProbe' -as [type])) {
           Add-Type -TypeDefinition @"
+          using System;
+          using System.Diagnostics;
+          using System.Text;
           using System.Runtime.InteropServices;
           public static class DonnaHoverProbe {
+            [StructLayout(LayoutKind.Sequential)] struct Point { public int x,y; }
+            [DllImport("user32.dll")] static extern IntPtr WindowFromPhysicalPoint(Point p);
+            [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder text,int n);
             [DllImport("user32.dll",SetLastError=true)] public static extern bool SetPhysicalCursorPos(int x, int y);
+            public static string Receiver(int x,int y,int expected) {
+              IntPtr hwnd=WindowFromPhysicalPoint(new Point{x=x,y=y});
+              uint pid;
+              GetWindowThreadProcessId(hwnd,out pid);
+              if(pid==expected)return "Donna";
+              var c=new StringBuilder(160);
+              GetClassName(hwnd,c,c.Capacity);
+              if(hwnd==GetForegroundWindow() && c.ToString()=="Windows.UI.Core.CoreWindow"
+                 && Process.GetProcessById((int)pid).ProcessName=="WWAHost")return "Windows shell (WWAHost)";
+              return "Unexpected receiver "+c.ToString();
+            }
           }
           "@
+          }
+          function ConfirmThemePicture([string]$edition) {
+            $mask = if ($edition -eq 'iron') { "$history\Art\*\iron*.png" } else { "$root\resources\native\papers\doom*.png" }
+            $limit=[DateTime]::UtcNow.AddSeconds(12)
+            do {
+              $currentPic=[DonnaRecoveryProbe]::Picture()
+              if ($currentPic -like $mask -and (Test-Path -LiteralPath $currentPic)) {
+                $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+                if (!$record.paperPending -and $record.screens.ours -contains $currentPic -and [DonnaRecoveryProbe]::Fit() -eq 4) {
+                  Write-Host 'Shell confirmed live wallpaper, matching recovery record and fit for' $edition
+                  return
+                }
+              }
+              Start-Sleep -Milliseconds 240
+            } while ([DateTime]::UtcNow -lt $limit)
+            throw "Wallpaper or recovery record does not match $edition"
+          }
+
+          function TestNotchScales {
+            foreach ($factor in '1.25','1.50') {
+              $app=Start-Process "$root\Donna Desk.exe" -ArgumentList "--force-renderer-accessibility --force-device-scale-factor=$factor" -PassThru
+              $processFilter=New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$app.Id)
+              $null=FindControl 'Switch to Dr Doom' 35
+              Start-Sleep -Seconds 2
+              & "$env:RUNNER_TEMP\DonnaHover.ps1" -Scale ([double]::Parse($factor,[Globalization.CultureInfo]::InvariantCulture))
+              Activate 'Settings'
+              Activate 'Quit'
+              if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw "Shutdown failed at scale $factor" }
+            }
+            Write-Host 'Verified physical pointer with forced 125% and 150% Electron display scaling.'
+          }
+
           if (![DonnaHoverProbe]::SetPhysicalCursorPos(28,260)) { throw 'Hosted interactive pointer unavailable' }
           Start-Sleep -Milliseconds 700
           # Electron's non-activating notch does not have to support UIA Invoke.
@@ -261,30 +314,55 @@ jobs:
           }
           $open=ReadNotchButton 'Open notch' 12
           $rect=$open.Current.BoundingRectangle
-          Write-Host 'Initial notch bar' $rect
+          Write-Host 'Initial notch bar' $rect 'requested scale' $Scale
           if ($rect.Width -lt 200 -or $rect.Height -lt 40) { throw 'Closed notch appears clipped' }
+          if ($Scale -gt 1 -and $rect.Height -lt (44*$Scale-1)) { throw "Display scale was not reflected in notch geometry at $Scale" }
           $x=[int]($rect.Left + $rect.Width / 2)
           $y=[int]($rect.Top + $rect.Height / 2)
+          $receiver=[DonnaHoverProbe]::Receiver($x,$y,$app.Id)
+          Write-Host 'Windows hit test over notch' $receiver
+          $covered=$env:ARCH -eq 'arm64' -and $receiver -eq 'Windows shell (WWAHost)'
+          if (!$covered -and $receiver -ne 'Donna') { throw "Unexpected hit test $receiver" }
+          function ToggleCoveredButton([string]$title, [bool]$show) {
+            $control=ReadNotchButton $title
+            $expand=$null
+            $invoke=$null
+            if ($control.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$expand)) {
+              if ($show) { $expand.Expand() } else { $expand.Collapse() }
+            } elseif ($control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+              $invoke.Invoke()
+            } else {
+              throw 'The covered Donna button has no supported accessibility action.'
+            }
+          }
+          if ($covered) {
+            Write-Host '::notice title=Arm Windows overlay::Physical hit test confirms WWAHost covers the notch. Testing the installed control through UI Automation. Real pointer coverage is reported separately.'
+          }
           for($k=0;$k -lt 2;$k++){
             $watch=[Diagnostics.Stopwatch]::StartNew()
-            if (![DonnaHoverProbe]::SetPhysicalCursorPos($x,$y)) { throw 'No pointer in the hosted test window' }
+            if ($covered) { ToggleCoveredButton 'Open notch' $true }
+            elseif (![DonnaHoverProbe]::SetPhysicalCursorPos($x,$y)) { throw 'No pointer in the hosted test window' }
             $active=ReadNotchButton 'Close notch'
             $openTime=$watch.ElapsedMilliseconds
             Start-Sleep -Milliseconds 380
             $expanded=(ReadNotchButton 'Close notch').Current.BoundingRectangle
             $pin=ReadNotchButton 'Keep notch open'
-            if ($expanded.Width -le $rect.Width -or $expanded.Height -ne $rect.Height) { throw 'Unexpected expanded notch geometry' }
+            if ($expanded.Width -le $rect.Width -or [Math]::Abs($expanded.Height-$rect.Height) -gt 1) { throw 'Unexpected expanded notch geometry' }
             if ([Math]::Abs(($expanded.Left+$expanded.Width/2)-$x) -gt 2) { throw 'The notch moved off centre.' }
             $watch.Restart()
-            $null=[DonnaHoverProbe]::SetPhysicalCursorPos(28,260)
+            if ($covered) { ToggleCoveredButton 'Close notch' $false }
+            else { $null=[DonnaHoverProbe]::SetPhysicalCursorPos(28,260) }
             $folded=ReadNotchButton 'Open notch'
             $closedTime=$watch.ElapsedMilliseconds
             Start-Sleep -Milliseconds 380
             $endRect=(ReadNotchButton 'Open notch').Current.BoundingRectangle
             if ([Math]::Abs($endRect.Width - $rect.Width) -gt 2 -or [Math]::Abs($endRect.Left - $rect.Left) -gt 2) { throw 'Fold did not return to the native bounds.' }
-            Write-Host 'Pointer hover cycle' ($k+1) 'stable expanded bar' $expanded 'UIA observed open/close (ms incl. poll)' $openTime $closedTime
+            $kind = if ($covered) { 'UIA control cycle' } else { 'Pointer hover cycle' }
+            Write-Host $kind ($k+1) 'stable expanded bar' $expanded 'UIA observed open/close (ms incl. poll)' $openTime $closedTime
           }
-          Write-Host 'Real hover open and leave verified twice. The notch stayed centred.'
+          if ($covered) { Write-Host 'Installed notch expanded and collapsed twice via UI Automation. It stayed centred.' }
+          else { Write-Host 'Real hover open and leave verified twice. The notch stayed centred.' }
+
 
           '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaHover.ps1" -Encoding UTF8
       - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
@@ -484,7 +562,11 @@ jobs:
           }
           if ($applied.prefs.click -or $applied.prefs.drag -or $applied.prefs.clipboard) { throw 'Unexpected capture feature' }
           VerifySaved
-          . "$env:RUNNER_TEMP\DonnaHover.ps1"
+          $notchError=$null
+          try { . "$env:RUNNER_TEMP\DonnaHover.ps1" } catch {
+            $notchError=$_
+            Write-Host "Notch check failed, completing remaining tests before failing this step. $_"
+          }
           $switchControl = FindControl 'Switch to Dr Doom' 45
           Start-Sleep -Seconds 3
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
@@ -539,6 +621,7 @@ jobs:
             if ($target -eq 'doom') { Activate 'Switch to Dr Doom' } else { Activate 'Switch to Iron Man' }
             Start-Sleep -Seconds 5
             if ((Get-Content -Raw $prefs | ConvertFrom-Json).theme -ne $target) { throw "Theme mismatch: $target" }
+            ConfirmThemePicture $target
             Write-Host "Persisted theme $target"
           }
           Activate 'Donna Files'
@@ -558,6 +641,7 @@ jobs:
           if (!$app.WaitForExit(18000)) { throw 'App did not close' }
           if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
           Write-Host 'Switches, file browser and normal exit OK.'
+          if (!$notchError) { TestNotchScales }
           # Verify the selected directory, not just the title on an already open window.
           $sampleA = Join-Path $env:USERPROFILE 'Documents\Donna Sample A'
           $sampleB = Join-Path $env:USERPROFILE ('Documents\Donna Sample B '+[char]0x00e9+' & 2')
@@ -651,6 +735,7 @@ jobs:
           Write-Host 'Restore Windows removed folder action and paused the desktop.'
           Activate 'Quit'
           if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Installed app shutdown failed after Restore' }
+          if ($notchError) { throw $notchError }
       - name: Match the entire installed app with the portable build
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -782,6 +867,19 @@ jobs:
           $tests = @(Get-ChildItem .\tests\*.test.cjs | ForEach-Object { $_.FullName })
           node --test @tests
           if ($LASTEXITCODE -ne 0) { throw 'Logic check failed' }
+      - name: Windows renderer pointer tests through 200 percent scaling
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $available=@("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path -LiteralPath $_ }
+          $env:CHROMIUM_PATH=$available | Select-Object -First 1
+          if (!$env:CHROMIUM_PATH) { throw 'No hosted browser for Windows renderer regression' }
+          Write-Host 'Browser' (Get-Item -LiteralPath $env:CHROMIUM_PATH).VersionInfo.ProductVersion
+          Set-Location .\Windows
+          npm.cmd ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Locked renderer dependencies failed' }
+          node tests/notch.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Windows notch pointer checks failed' }
   wizard:
     name: Setup wizard (${{ matrix.target }})
     strategy:
