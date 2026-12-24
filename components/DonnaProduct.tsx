@@ -14,8 +14,8 @@ export default function DonnaProduct({ className = "" }: { className?: string })
           <p className="eyebrow">Our products</p>
           <h2 id="donna-title">Donna Desk</h2>
           <p className={styles.description}>
-            Engrave your name on the reactor and switch between Iron Man and Dr Doom.
-            Keep your apps, focus timer and file tray within reach on every display.
+            Switch between Iron Man and Dr Doom, with your name on the reactor.
+            Dictate a note, draft a reply or start a focus session with Donna Voice on your device.
           </p>
           <a className="button" href="/donna-desk">
             Download Donna Desk <Arrow direction="up-right" />
