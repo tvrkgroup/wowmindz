@@ -13,12 +13,12 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            portable: 8966d90fd9409659cd1897cdc51a07a615e4c42bfc99e2752cf0673c6584ffb5
-            digest: 72f5aacdc2e5513d2d177f11552b9ff6e6f62611f4116b90b52108f262a96bf0
+            portable: 8c3b1dac692fcd8196f635ab8c770b4975a3355922618fd288b58fb1de725f09
+            digest: a8a16042ca3ab6c3637398aa825791b0f224bbb8997f2a519022e031ae1eae5c
           - os: windows-11-arm
             target: arm64
-            portable: 183045d9490808670958608b5c0dd2bf0b1f559326168c29611f7a337707b2fa
-            digest: 8d960efc773ce0d9a0132eaa35cd2a76bb3a3f22ed6fed1e6315398a9d3ef217
+            portable: 216a48450ae3d645f62bb1062f6dd2592d7e9fd999b63e45c86026266c0a1dc3
+            digest: fc677778b1e7b51602c6a5f30cd6aabc721048ffaf17fcfeb82bd8fcb5561465
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
@@ -41,7 +41,7 @@ jobs:
             Write-Host "Verified $name"
           }
           Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
-          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 07b2b734cee4998b711c70e8d215a2a5dee2c9c8158eb668d4e0dc8e4a06a83e
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 2e6d2431309cb8edd1fd95ad201cf665e2f2c05a618bee40173052d4d5ad56c1
           Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
           $root = $root.Replace('5.8.0-preview.5','5.7.0-preview.4')
           $previous = if ($env:ARCH -eq 'arm64') { '4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3' } else { '3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f' }
@@ -663,10 +663,10 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            digest: 72f5aacdc2e5513d2d177f11552b9ff6e6f62611f4116b90b52108f262a96bf0
+            digest: a8a16042ca3ab6c3637398aa825791b0f224bbb8997f2a519022e031ae1eae5c
           - os: windows-11-arm
             target: arm64
-            digest: 8d960efc773ce0d9a0132eaa35cd2a76bb3a3f22ed6fed1e6315398a9d3ef217
+            digest: fc677778b1e7b51602c6a5f30cd6aabc721048ffaf17fcfeb82bd8fcb5561465
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
