@@ -29,28 +29,13 @@ jobs:
         shell: powershell
     steps:
       - name: Verify the staged candidate against the exact local digests
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
           $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            if ($root -like '*5.7.0-preview.4/*') {
-              curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
-            } else {
-              $ids = @{
-                'Donna-Desk-Windows-Source.zip' = '932929152'
-                'Donna-Desk-5.8.0-preview.5-x64-Setup.exe' = '932929148'
-                'Donna-Desk-5.8.0-preview.5-x64-Portable.zip' = '932929151'
-                'Donna-Desk-5.8.0-preview.5-arm64-Setup.exe' = '932936733'
-                'Donna-Desk-5.8.0-preview.5-arm64-Portable.zip' = '932936691'
-              }
-              if (-not $ids.ContainsKey($name)) { throw 'Unlisted asset' }
-              $asset = 'https://api.github.com/repos/tvrkgroup/wowmindz/releases/assets/' + $ids[$name]
-              curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' -o "$file" "$asset"
-            }
+            curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
@@ -646,28 +631,13 @@ jobs:
         shell: powershell
     steps:
       - name: Verify the staged candidate against the exact local digests
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
           $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            if ($root -like '*5.7.0-preview.4/*') {
-              curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
-            } else {
-              $ids = @{
-                'Donna-Desk-Windows-Source.zip' = '932929152'
-                'Donna-Desk-5.8.0-preview.5-x64-Setup.exe' = '932929148'
-                'Donna-Desk-5.8.0-preview.5-x64-Portable.zip' = '932929151'
-                'Donna-Desk-5.8.0-preview.5-arm64-Setup.exe' = '932936733'
-                'Donna-Desk-5.8.0-preview.5-arm64-Portable.zip' = '932936691'
-              }
-              if (-not $ids.ContainsKey($name)) { throw 'Unlisted asset' }
-              $asset = 'https://api.github.com/repos/tvrkgroup/wowmindz/releases/assets/' + $ids[$name]
-              curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -H "Authorization: Bearer $env:GH_TOKEN" -H 'Accept: application/octet-stream' -o "$file" "$asset"
-            }
+            curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
