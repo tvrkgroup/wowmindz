@@ -2,7 +2,8 @@ name: Donna Desk Windows package check
 on:
   push:
     branches: ['codex/donna-win-550p1']
-permissions: {}
+permissions:
+  contents: read
 jobs:
   install:
     name: Upgrade, folder handoff and recovery (${{ matrix.target }})
@@ -12,14 +13,14 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            portable: 50becb962627c4ca6724f0503d142b4d901fd64504cb4f43ff6880218f51898e
-            digest: 3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f
+            portable: 4a008ad1191136b23ed8e2999e629a1f6953f63c02d3c3f0cd3286995a08922a
+            digest: e95015cc20b40fa52187e5afcb6520d403214e9fcc5f9cdd8ce7613933ba0ac0
           - os: windows-11-arm
             target: arm64
-            portable: 3ce4a93d37df2cd0ea0a5d2b8fddc7466c6cd5dcc9b2c22ab44519e30993c81a
-            digest: 4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3
+            portable: 4bffe3af491d392790694f4df124fe9b056809df2061801c9df87aee3a5fe810
+            digest: 50f61854381c700e7fe966d583a5bb48bbbdf83a1ac527eb1c44a2a1eabc8a75
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 28
     env:
       ARCH: ${{ matrix.target }}
       HASH: ${{ matrix.digest }}
@@ -27,24 +28,30 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Fetch and check the exact public release
+      - name: Verify the staged candidate against the exact local digests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            if ($root -like '*5.7.0-preview.4/*') {
+              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            } else {
+              gh release download donna-desk-v5.8.0-preview.5 --repo tvrkgroup/wowmindz --pattern $name --output $file
+            }
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" setup.exe $env:HASH
-          Fetch 'Donna-Desk-Windows-Source.zip' src.zip b320e6213911c90d71f1a8759cb9961806e627860e6193f469d8950e78c1e303
-          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
-          $root = $root.Replace('5.7.0-preview.4','5.5.0-preview.1')
-          $previous = if ($env:ARCH -eq 'arm64') { 'a4679cc2d17572843670dd17f785d769cee8e04038395fc8de2c4ad7cebc6275' } else { '6b8e6da11822e5030675bc98435d1db6d2a31923f07d0c3735f0a9a3101d2ab4' }
-          Fetch "Donna-Desk-5.5.0-preview.1-$env:ARCH-Setup.exe" prior.exe $previous
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 99484f7046ad7ad0815796e79e3f255a50a127df83578e57dfcac5dfa36a89db
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
+          $root = $root.Replace('5.8.0-preview.5','5.7.0-preview.4')
+          $previous = if ($env:ARCH -eq 'arm64') { '4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3' } else { '3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f' }
+          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" prior.exe $previous
           tar.exe -xf .\src.zip
           if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
       - name: Upgrade the previous preview and check Start and Installed apps
@@ -56,7 +63,7 @@ jobs:
           $priorSetup = Start-Process .\prior.exe -ArgumentList '/S' -Wait -PassThru
           if ($priorSetup.ExitCode -ne 0 -or !(Test-Path "$root\Donna Desk.exe")) { throw 'Original release install failed' }
           $before = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
-          if ($before.DisplayVersion -ne '5.5.0.1') { throw 'Original version missing' }
+          if ($before.DisplayVersion -ne '5.7.0.4') { throw 'Original version missing' }
           $profilePath = "$env:LOCALAPPDATA\Donna Desk\Profile"
           $null = New-Item -ItemType Directory -Path $profilePath -Force
           Set-Content -LiteralPath "$profilePath\Before upgrade.txt" 'Profile preserved'
@@ -67,19 +74,38 @@ jobs:
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
           }
           $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
-          if ($key.DisplayVersion -ne '5.7.0.4' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
+          if ($key.DisplayVersion -ne '5.8.0.5' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
           $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
           if (!(Test-Path $start)) { throw 'Missing Start link' }
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
           if ((Get-Content "$profilePath\Before upgrade.txt") -ne 'Profile preserved') { throw 'Profile changed on upgrade' }
           if ((Get-Content "$root\Unmanaged sample.txt") -ne 'Unmanaged file preserved') { throw 'Other file removed by setup' }
-          Write-Host 'Verified upgrade from Preview 1, existing files, Start shortcut and registration.'
+          Write-Host 'Verified upgrade from Preview 4, existing files, Start shortcut and registration.'
       - name: Native companion, folders, monitors, memory and power policy
         run: |
           $ErrorActionPreference = 'Stop'
           node --version
           node .\Windows\tests\windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk"
           if ($LASTEXITCODE -ne 0) { throw 'Companion checks failed' }
+      - name: Bundled speech, local writing and picture understanding
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sample = "$env:RUNNER_TEMP\voice-example.wav"
+          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav' -o "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Test audio unavailable' }
+          node .\Windows\tests\voice-windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk" "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Offline model check failed' }
+      - name: Real insertion and safe refusal in a disposable editor
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted desktop' }
+          $exe = "$env:RUNNER_TEMP\DeskTestField.exe"
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /target:exe /platform:anycpu /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$exe" .\Windows\tests\EditorFixture.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Test fixture could not compile' }
+          node .\Windows\tests\editor-windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk" "$exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Editor targeting check failed' }
       - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -597,12 +623,12 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            digest: 3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f
+            digest: e95015cc20b40fa52187e5afcb6520d403214e9fcc5f9cdd8ce7613933ba0ac0
           - os: windows-11-arm
             target: arm64
-            digest: 4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3
+            digest: 50f61854381c700e7fe966d583a5bb48bbbdf83a1ac527eb1c44a2a1eabc8a75
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 28
     env:
       ARCH: ${{ matrix.target }}
       HASH: ${{ matrix.digest }}
@@ -610,19 +636,25 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Fetch and check the exact public release
+      - name: Verify the staged candidate against the exact local digests
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.7.0-preview.4/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
-            curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            if ($root -like '*5.7.0-preview.4/*') {
+              curl.exe -fLsS --retry 3 -o "$file" "$root$name"
+            } else {
+              gh release download donna-desk-v5.8.0-preview.5 --repo tvrkgroup/wowmindz --pattern $name --output $file
+            }
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
       - name: Protect a pre-existing folder and check the real setup wizard
         run: |
           $ErrorActionPreference = 'Stop'
