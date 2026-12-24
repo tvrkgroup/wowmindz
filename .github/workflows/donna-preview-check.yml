@@ -100,17 +100,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Test fixture could not compile' }
           node .\Windows\tests\editor-windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk" "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'Editor targeting check failed' }
-      - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
+      - name: Share the desktop recovery test fixture across setup and uninstall
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          Add-Type -AssemblyName UIAutomationClient
-          Add-Type -AssemblyName UIAutomationTypes
-          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
-          # A fixture on an ephemeral hosted Windows machine only.
-          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
-          Add-Type -AssemblyName System.Drawing
-          Add-Type -TypeDefinition @'
+          @'
           using System;
           using System.Runtime.InteropServices;
           public static class DonnaRecoveryProbe {
@@ -147,7 +141,18 @@ jobs:
             }
             public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
           }
-          '@
+          '@ | Set-Content -Encoding UTF8 -LiteralPath "$env:RUNNER_TEMP\DonnaRecoveryProbe.cs"
+      - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          # A fixture on an ephemeral hosted Windows machine only.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition (Get-Content -LiteralPath "$env:RUNNER_TEMP\DonnaRecoveryProbe.cs" -Raw -Encoding UTF8)
           $probe = "$env:RUNNER_TEMP\before-donna.jpg"
           $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
           function InstallFixture {
@@ -527,44 +532,7 @@ jobs:
           # A fixture on an ephemeral hosted Windows machine only.
           if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
           Add-Type -AssemblyName System.Drawing
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class DonnaRecoveryProbe {
-            [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-            interface Paper {
-              void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id,[MarshalAs(UnmanagedType.LPWStr)]string pic);
-              [return:MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id);
-              [return:MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint i);
-              uint GetMonitorDevicePathCount();
-              void GetMonitorRect([MarshalAs(UnmanagedType.LPWStr)]string id, out Rect r);
-              void SetBackgroundColor(uint c);
-              uint GetBackgroundColor();
-              void SetPosition(int value);
-              int GetPosition();
-            }
-            [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
-            [StructLayout(LayoutKind.Sequential)] struct Bar {
-              public uint size; public IntPtr handle; public uint msg,edge; public Rect rect; public IntPtr flags;
-            }
-            [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref Bar data);
-            static Paper Get() { return (Paper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
-            public static int AutoHide(){ Bar b = new Bar(); b.size=(uint)Marshal.SizeOf(typeof(Bar)); return (int)(SHAppBarMessage(4,ref b).ToUInt64()&1); }
-            public static int Fit() { var p=Get(); try {return p.GetPosition();} finally {Marshal.FinalReleaseComObject(p);} }
-            public static string Picture(){
-              var p=Get();
-              try {
-                for(uint i=0;i<p.GetMonitorDevicePathCount();i++) {
-                  string id=p.GetMonitorDevicePathAt(i);
-                  Rect r; p.GetMonitorRect(id,out r);
-                  if(r.r>r.l&&r.b>r.t)return p.GetWallpaper(id);
-                }
-              } finally { Marshal.FinalReleaseComObject(p); }
-              throw new InvalidOperationException("Missing screen");
-            }
-            public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
-          }
-          '@
+          Add-Type -TypeDefinition (Get-Content -LiteralPath "$env:RUNNER_TEMP\DonnaRecoveryProbe.cs" -Raw -Encoding UTF8)
           $probe = "$env:RUNNER_TEMP\before-donna.jpg"
           $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
           function InstallFixture {
