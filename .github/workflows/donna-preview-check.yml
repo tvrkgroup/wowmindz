@@ -6,58 +6,91 @@ permissions:
   contents: read
 jobs:
   install:
-    name: Local helpers and editor (${{ matrix.target }})
+    name: Upgrade, folder handoff and recovery (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-2025
             target: x64
+            portable: f749fa33d2f012de89e32044e2b9ee017cd96ee515d03c5a2e7d2f944c46fc6c
+            digest: 89dec02eb0e408a8a106c9841714cc9e96affcfa24099bbbbd88504c5315d0ff
           - os: windows-11-arm
             target: arm64
+            portable: 4e60d242ba5682f69f9830bcad9579faa72811fd9e96f8fe13ebf061ec092548
+            digest: 7f1affebdd625e525d3fe3ed49f5ff3663c11ac56d9e14c5c3f00b3a6cd00ddb
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 22
+    timeout-minutes: 28
     env:
       ARCH: ${{ matrix.target }}
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      HASH: ${{ matrix.digest }}
     defaults:
       run:
         shell: powershell
     steps:
-      - name: Retrieve the exact fixture sources
-        id: files
+      - name: Verify the staged candidate against the exact local digests
         run: |
-          $ErrorActionPreference='Stop'
-          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected hosted Windows' }
-          git init -q .
-          git -c core.autocrlf=false fetch -q --no-tags --depth 1 https://github.com/tvrkgroup/wowmindz.git $env:GITHUB_SHA
-          if ($LASTEXITCODE -ne 0) { throw 'Fetch failed' }
-          git -c core.autocrlf=false checkout -q FETCH_HEAD -- .github/donna-check/Windows
-          if ($LASTEXITCODE -ne 0) { throw 'Fixture retrieval failed' }
-          Move-Item .github\donna-check\Windows .\Windows
-          $null=New-Item -Type Directory "$env:RUNNER_TEMP\TestApp\resources\native" -Force
-      - name: Compile the test companion using pinned reference packages
-        id: companion
-        run: |
-          $ErrorActionPreference='Stop'
-          function Reference([string]$key,[string]$pkg,[string]$ver,[string]$sum) {
-            $file = "$env:RUNNER_TEMP\$key.zip"
-            $folder = "$env:RUNNER_TEMP\sdk-refs\$key"
-            $null=New-Item -Type Directory $folder -Force
-            curl.exe -fLsS --retry 3 "https://api.nuget.org/v3-flatcontainer/$pkg/$ver/$pkg.$ver.nupkg" -o $file
-            if ($LASTEXITCODE -ne 0 -or (Get-FileHash -Algorithm SHA256 $file).Hash -ne $sum) { throw 'Reference checksum mismatch' }
-            tar.exe -xf "$file" -C "$folder"
-            if ($LASTEXITCODE -ne 0) { throw 'Could not extract references' }
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
+          function Fetch([string]$name, [string]$file, [string]$hash) {
+            curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
+            if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
+            Write-Host "Verified $name"
           }
-          Reference net48 microsoft.netframework.referenceassemblies.net48 1.0.3 8a7e348538e7eb91351696911689f49e3d4f63f8bab517432bbe159b8b1104a2
-          Reference winrt microsoft.windows.sdk.contracts 10.0.22621.2428 dbeba07806dacdb38a8f6e4677e2b06c52d79aeab58e0f5b38191bd41314e416
-          $env:W=$env:RUNNER_TEMP
-          $env:DOTNET_ROOT=Split-Path (Get-Command dotnet.exe).Source
-          node .\Windows\packaging\bridge.cjs
-          if ($LASTEXITCODE -ne 0) { throw 'Companion build failed' }
-          Copy-Item .\Windows\build\host\DonnaHost.exe "$env:RUNNER_TEMP\TestApp\resources\native\DonnaHost.exe"
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip d67a57f6d0b0b692cb512b24b110cd66f529eef6a6d105f888824a420cef3244
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
+          $root = $root.Replace('5.8.0-preview.5','5.7.0-preview.4')
+          $previous = if ($env:ARCH -eq 'arm64') { '4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3' } else { '3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f' }
+          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" prior.exe $previous
+          tar.exe -xf .\src.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+      - name: Upgrade the previous preview and check Start and Installed apps
+        id: unpack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if (Test-Path $root) { throw 'This check needs an empty location' }
+          $priorSetup = Start-Process .\prior.exe -ArgumentList '/S' -Wait -PassThru
+          if ($priorSetup.ExitCode -ne 0 -or !(Test-Path "$root\Donna Desk.exe")) { throw 'Original release install failed' }
+          $before = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
+          if ($before.DisplayVersion -ne '5.7.0.4') { throw 'Original version missing' }
+          $profilePath = "$env:LOCALAPPDATA\Donna Desk\Profile"
+          $null = New-Item -ItemType Directory -Path $profilePath -Force
+          Set-Content -LiteralPath "$profilePath\Before upgrade.txt" 'Profile preserved'
+          Set-Content -LiteralPath "$root\Unmanaged sample.txt" 'Unmanaged file preserved'
+          $setup = Start-Process -FilePath .\setup.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup returned $($setup.ExitCode)" }
+          foreach ($file in 'Donna Desk.exe','resources\native\DonnaHost.exe','Uninstall Donna Desk.exe','Donna-Installation.ini') {
+            if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
+          }
+          $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
+          if ($key.DisplayVersion -ne '5.8.0.5' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
+          if (!(Test-Path $start)) { throw 'Missing Start link' }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
+          if ((Get-Content "$profilePath\Before upgrade.txt") -ne 'Profile preserved') { throw 'Profile changed on upgrade' }
+          if ((Get-Content "$root\Unmanaged sample.txt") -ne 'Unmanaged file preserved') { throw 'Other file removed by setup' }
+          Write-Host 'Verified upgrade from Preview 4, existing files, Start shortcut and registration.'
+      - name: Native companion, folders, monitors, memory and power policy
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version
+          node .\Windows\tests\windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if ($LASTEXITCODE -ne 0) { throw 'Companion checks failed' }
+      - name: Bundled speech, local writing and picture understanding
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sample = "$env:RUNNER_TEMP\voice-example.wav"
+          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec/samples/jfk.wav' -o "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Test audio unavailable' }
+          node .\Windows\tests\voice-windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk" "$sample"
+          if ($LASTEXITCODE -ne 0) { throw 'Offline model check failed' }
       - name: Real insertion and safe refusal in a disposable editor or refusal under a Windows shell overlay
-        if: ${{ !cancelled() && steps.companion.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted desktop' }
@@ -65,21 +98,719 @@ jobs:
           $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           & $compiler /nologo /target:winexe /platform:anycpu /r:System.Windows.Forms.dll /r:System.Drawing.dll "/out:$exe" .\Windows\tests\EditorFixture.cs
           if ($LASTEXITCODE -ne 0) { throw 'Test fixture could not compile' }
-          node .\Windows\tests\editor-windows.cjs "$env:RUNNER_TEMP\TestApp" "$exe"
+          node .\Windows\tests\editor-windows.cjs "$env:LOCALAPPDATA\Programs\Donna Desk" "$exe"
           if ($LASTEXITCODE -ne 0) { throw 'Editor targeting check failed' }
-      - name: Prepare local speech and image engines
-        id: helpers
-        if: ${{ !cancelled() && steps.files.outcome == 'success' }}
-        run: |
-          $ErrorActionPreference='Stop'
-          python .\Windows\Runtime\prepare.py $env:ARCH "$env:RUNNER_TEMP\TestApp\resources\native\voice"
-          if ($LASTEXITCODE -ne 0) { throw 'Preparation failed' }
-      - name: Bundled speech, local writing and picture understanding
-        if: ${{ !cancelled() && steps.helpers.outcome == 'success' }}
+      - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $sample = "$env:RUNNER_TEMP\voice-example.wav"
-          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec/samples/jfk.wav' -o "$sample"
-          if ($LASTEXITCODE -ne 0) { throw 'Test audio unavailable' }
-          node .\Windows\tests\voice-windows.cjs "$env:RUNNER_TEMP\TestApp" "$sample"
-          if ($LASTEXITCODE -ne 0) { throw 'Offline model check failed' }
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          # A fixture on an ephemeral hosted Windows machine only.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaRecoveryProbe {
+            [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface Paper {
+              void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id,[MarshalAs(UnmanagedType.LPWStr)]string pic);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint i);
+              uint GetMonitorDevicePathCount();
+              void GetMonitorRect([MarshalAs(UnmanagedType.LPWStr)]string id, out Rect r);
+              void SetBackgroundColor(uint c);
+              uint GetBackgroundColor();
+              void SetPosition(int value);
+              int GetPosition();
+            }
+            [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
+            [StructLayout(LayoutKind.Sequential)] struct Bar {
+              public uint size; public IntPtr handle; public uint msg,edge; public Rect rect; public IntPtr flags;
+            }
+            [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref Bar data);
+            static Paper Get() { return (Paper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
+            public static int AutoHide(){ Bar b = new Bar(); b.size=(uint)Marshal.SizeOf(typeof(Bar)); return (int)(SHAppBarMessage(4,ref b).ToUInt64()&1); }
+            public static int Fit() { var p=Get(); try {return p.GetPosition();} finally {Marshal.FinalReleaseComObject(p);} }
+            public static string Picture(){
+              var p=Get();
+              try {
+                for(uint i=0;i<p.GetMonitorDevicePathCount();i++) {
+                  string id=p.GetMonitorDevicePathAt(i);
+                  Rect r; p.GetMonitorRect(id,out r);
+                  if(r.r>r.l&&r.b>r.t)return p.GetWallpaper(id);
+                }
+              } finally { Marshal.FinalReleaseComObject(p); }
+              throw new InvalidOperationException("Missing screen");
+            }
+            public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
+          }
+          '@
+          $probe = "$env:RUNNER_TEMP\before-donna.jpg"
+          $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
+          function InstallFixture {
+            $pic=New-Object Drawing.Bitmap 800,500
+            $context=[Drawing.Graphics]::FromImage($pic)
+            $context.Clear([Drawing.Color]::CornflowerBlue)
+            $context.Dispose()
+            $pic.Save($probe,[Drawing.Imaging.ImageFormat]::Jpeg)
+            $pic.Dispose()
+            $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+            if (!(Test-Path $key)) { $null=New-Item -Path $key -Force }
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+            [DonnaRecoveryProbe]::Prepare($probe)
+            Start-Sleep -Seconds 1
+            if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Fixture wallpaper not ready' }
+            Write-Host 'Fixture set. Fit and auto-hide' ([DonnaRecoveryProbe]::Fit()) ([DonnaRecoveryProbe]::AutoHide())
+          }
+          function VerifySaved {
+            if (!(Test-Path "$history\desktop.json")) { throw 'The recovery journal was not created.' }
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.bar -lt 0 -or ($record.bar -band 1) -ne $beforeBar -or $record.fit -ne 2 -or $record.screens.Count -lt 1 -or $record.plate -notin 'a','b') { throw 'Incomplete desktop journal' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if ($live -notlike "$history\Art\*\iron*.png") { throw 'Personal image was not applied' }
+            if ([DonnaRecoveryProbe]::Fit() -ne 4 -or [DonnaRecoveryProbe]::AutoHide() -ne 1) { throw 'Expected desktop controls did not apply' }
+            foreach($display in $record.screens){
+              if ($display.original -ne $probe) { throw 'Original path not saved' }
+              $archive="$history\Originals\$($display.copy)"
+              if ((Get-FileHash $archive).Hash -ne (Get-FileHash $probe).Hash) { throw 'Wrong wallpaper bytes saved' }
+            }
+            foreach($p in 'iron','iron-wide') {
+              $variant="$history\Art\$($record.plate)\$p.png"
+              $template="$root\resources\native\papers\$p.png"
+              if ((Get-FileHash $variant).Hash -eq (Get-FileHash $template).Hash) { throw 'Unmodified reactor template' }
+              $img=[Drawing.Image]::FromFile($variant)
+              if ($img.Width -notin 3440,3928 -or $img.Height -notin 1440,1964) { throw 'Wrong engraving size' }
+              $img.Dispose()
+            }
+            Write-Host 'Verified per-display backups, both personalised files, position and auto-hide.'
+          }
+          function VerifyRestored {
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.fit -ne -1 -or $record.bar -ne -1 -or $record.screens.Count -ne 0) { throw 'Recovery still pending' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if (!(Test-Path $live) -or (Get-FileHash $live).Hash -ne $beforeHash -or [DonnaRecoveryProbe]::Fit() -ne 2 -or [DonnaRecoveryProbe]::AutoHide() -ne $beforeBar) { throw 'Picture bytes, fit or taskbar not restored' }
+            Write-Host 'Verified original live wallpaper bytes, picture fit and taskbar restored.'
+          }
+
+          InstallFixture
+          $beforeHash=(Get-FileHash $probe).Hash
+          $beforeBar=[DonnaRecoveryProbe]::AutoHide()
+          $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
+          $uia = [System.Windows.Automation.AutomationElement]
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $scope = [System.Windows.Automation.TreeScope]
+          function FindControl([string]$name,[int]$seconds = 18,[string]$needed = '') {
+            $limit = [DateTime]::UtcNow.AddSeconds($seconds)
+            $filter = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty, $name)
+            do {
+              if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
+              $windows = $uia::RootElement.FindAll($scope::Children, $processFilter)
+              foreach ($win in $windows) {
+                try {
+                  foreach ($control in $win.FindAll($scope::Descendants, $filter)) {
+                    if (!$needed) { return $control }
+                    $supported = @($control.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName })
+                    $edit = $needed -eq 'Value' -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit
+                    $switchTarget = $needed -eq 'Toggle' -and ($control.Current.IsKeyboardFocusable -or $control.GetCurrentPropertyValue($uia::IsTogglePatternAvailableProperty) -or $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty))
+                    $press = $needed -eq 'Button' -and $control.GetCurrentPropertyValue($uia::IsInvokePatternAvailableProperty)
+                    if ($edit -or $switchTarget -or $press) {
+                      Write-Host 'Using' $name $control.Current.ControlType.ProgrammaticName ($supported -join ' ')
+                      return $control
+                    }
+                  }
+                } catch [System.Windows.Automation.ElementNotAvailableException] {}
+              }
+              Start-Sleep -Milliseconds 300
+            } while ([DateTime]::UtcNow -lt $limit)
+            foreach ($win in $windows) {
+              Write-Host 'Donna window:' $win.Current.Name $win.Current.ClassName
+              $elements = $win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+              $elements | Select-Object -First 30 | ForEach-Object { Write-Host $_.Current.ControlType.ProgrammaticName $_.Current.Name }
+            }
+            throw "Control unavailable: $name"
+          }
+          function Activate([string]$name) {
+            for ($attempt=0; $attempt -lt 3; $attempt++) {
+              $control = FindControl $name 14 "Button"
+              try {
+                $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Write-Host "Activated $name"
+                Start-Sleep -Milliseconds 1100
+                return
+              } catch [System.Windows.Automation.ElementNotAvailableException] {
+                Write-Host "Waiting for the control to finish rendering: $name"
+                Start-Sleep -Milliseconds 600
+              }
+            }
+            throw "Unstable control: $name"
+          }
+          function FillText([string]$name,[string]$text) {
+            $ctrl = FindControl $name 12 'Value'
+            $ctrl.SetFocus()
+            $edit = $null
+            if ($ctrl.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$edit)) {
+              $edit.SetValue($text)
+            } else { throw "No value pattern on $name" }
+            Start-Sleep -Milliseconds 1100
+            Write-Host "Entered sample text in $name"
+          }
+          # Task Dialog's DirectUI buttons can lack the Invoke pattern on hosted Windows.
+          # Exercise only Donna's actual two-button prompt on this disposable runner.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaSetupCheck {
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            public static void PressSecond(IntPtr dialog, int expectedDonnaPid) {
+              uint realPid;
+              if (dialog == IntPtr.Zero || GetWindowThreadProcessId(dialog, out realPid) == 0 || realPid != expectedDonnaPid)
+                throw new InvalidOperationException("The task dialog is not owned by this Donna process");
+              // TDM_CLICK_BUTTON. Electron 45 noLink maps [Cancel, action] to [100, 101].
+              if (!PostMessage(dialog, 0x400 + 102, new IntPtr(101), IntPtr.Zero))
+                throw new InvalidOperationException("Donna task dialog was not reachable");
+            }
+          }
+          '@
+          function NativeDialog([ValidateSet('Enable','Restore')][string]$action) {
+            if ($env:GITHUB_ACTIONS -ne 'true' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Not the installed Donna test process' }
+            $question = if ($action -eq 'Enable') { 'Add Open in Donna Files to the Explorer folder menu?' } else { 'Restore your Windows desktop?' }
+            $until = [DateTime]::UtcNow.AddSeconds(13)
+            do {
+              foreach ($window in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+                $owned = $window.FindAll($scope::Subtree, [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($dlg in $owned) {
+                  if ($dlg.Current.ClassName -ne '#32770' -or $dlg.Current.Name -ne 'Donna Desk' -or !$dlg.Current.IsEnabled) { continue }
+                  $descendants = $dlg.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+                  if (!($descendants | Where-Object { $_.Current.Name -eq $question })) { continue }
+                  $actions = @($descendants | Where-Object { $_.Current.ClassName -eq 'CCPushButton' -and $_.Current.IsEnabled })
+                  if ($actions.Count -ne 2) { continue }
+                  $labels = @($actions | ForEach-Object { $_.Current.Name })
+                  if ($labels -notcontains 'Cancel' -or $labels -notcontains $action) { continue }
+                  $target = $actions | Where-Object { $_.Current.Name -eq $action }
+                  Write-Host 'Verified Donna prompt' $question $action $target.Current.AutomationId
+                  $invoke = $null
+                  if ($target.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                    $invoke.Invoke()
+                  } else {
+                    [DonnaSetupCheck]::PressSecond([IntPtr]$dlg.Current.NativeWindowHandle, $app.Id)
+                  }
+                  Start-Sleep -Milliseconds 2200
+                  Write-Host "Confirmed Donna dialog $action"
+                  return
+                }
+              }
+              Start-Sleep -Milliseconds 310
+            } while ([DateTime]::UtcNow -lt $until)
+            throw "Expected Donna dialog missing: $action"
+          }
+          function ReadSample {
+            $data = Get-Content -Raw -Encoding UTF8 $prefs | ConvertFrom-Json
+            if ($data.tray[0].value -ne 'Share this sample between displays') { throw 'Tray did not persist' }
+            if ($data.notes[0].text -ne 'Sample for recovery') { throw 'Scratchpad did not persist' }
+            Write-Host 'Tray and notes persisted in the local profile.'
+          }
+          $intro = FindControl 'Your name or initials' 50 'Value'
+          FillText 'Your name or initials' 'Alex'
+          Activate 'Save and apply'
+          $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
+          $limit = [DateTime]::UtcNow.AddSeconds(60)
+          do {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $prefs) {
+              $applied = Get-Content -Raw $prefs | ConvertFrom-Json
+              if ($applied.inscription -eq 'Alex' -and !$applied.intro) { break }
+            }
+          } while ([DateTime]::UtcNow -lt $limit)
+          if ($applied.inscription -ne 'Alex' -or $applied.intro) {
+            foreach ($window in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+              $textControl = New-Object System.Windows.Automation.PropertyCondition($uia::ControlTypeProperty,$([System.Windows.Automation.ControlType]::Text))
+              foreach ($row in $window.FindAll($scope::Descendants,$textControl)) { Write-Host $row.Current.Name }
+            }
+            throw 'Personalisation did not complete'
+          }
+          if ($applied.prefs.click -or $applied.prefs.drag -or $applied.prefs.clipboard) { throw 'Unexpected capture feature' }
+          VerifySaved
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
+          $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
+          # Sample the real installed app after onboarding with no AI request pending.
+          function ReadDeskIdle {
+            $rows = @(Get-Process -Name 'Donna Desk','DonnaHost' -ErrorAction SilentlyContinue)
+            if (!$rows.Count) { throw 'Expected running Donna processes' }
+            $models = @(Get-Process -Name 'whisper-cli','llama-completion','llama-mtmd-cli' -ErrorAction SilentlyContinue)
+            if ($models.Count) { throw 'An AI process is unexpectedly running while idle' }
+            $seconds = ($rows | Measure-Object CPU -Sum).Sum
+            $mem = ($rows | Measure-Object PrivateMemorySize64 -Sum).Sum
+            return @{ cpu=$seconds; mb=[Math]::Round($mem/1MB); count=$rows.Count }
+          }
+          $snap=ReadDeskIdle
+          $clock=[Diagnostics.Stopwatch]::StartNew()
+          Start-Sleep -Seconds 12
+          $end=ReadDeskIdle
+          $clock.Stop()
+          $usage=[Math]::Round(100*($end.cpu-$snap.cpu)/$clock.Elapsed.TotalSeconds/[Environment]::ProcessorCount,2)
+          Write-Host "Desktop sample $usage percent of host CPU, $($end.mb) MiB private allocation, $($end.count) processes, no model worker."
+          Activate 'Donna Voice'
+          FillText 'Voice or typed request' 'Make a shopping list with bread, milk and eggs'
+          Activate 'Run request'
+          $voiceProfile = "$env:LOCALAPPDATA\Donna Desk\Profile\Voice\settings.json"
+          $until=[DateTime]::UtcNow.AddSeconds(16)
+          do {
+            Start-Sleep -Milliseconds 350
+            if (Test-Path $voiceProfile) {
+              $v = Get-Content $voiceProfile -Raw -Encoding UTF8 | ConvertFrom-Json
+              if ($v.tasks.Count -eq 3) { break }
+            }
+          } while ([DateTime]::UtcNow -lt $until)
+          if ($v.tasks.Count -ne 3 -or ($v.tasks.text -join ',') -ne 'bread,milk,eggs') { throw 'Donna Voice did not save the reviewed shopping list' }
+          if ($v.prefs.memory -or $v.prefs.hotkeys -or $v.history.Count) { throw 'Unexpected default listening or history setting' }
+          Activate 'Close and stop listening'
+          $null = ReadDeskIdle
+          Write-Host 'Verified installed Donna Voice panel, list command and opt-in defaults.'
+          foreach ($target in 'doom','iron') {
+            if ($target -eq 'doom') { Activate 'Switch to Dr Doom' } else { Activate 'Switch to Iron Man' }
+            Start-Sleep -Seconds 5
+            if ((Get-Content -Raw $prefs | ConvertFrom-Json).theme -ne $target) { throw "Theme mismatch: $target" }
+            Write-Host "Persisted theme $target"
+          }
+          Activate 'Donna Files'
+          $folder = FindControl 'New folder'
+          Activate 'Apps'
+          $searchApps = FindControl 'Search apps'
+          Activate 'File Tray'
+          Activate 'Text or link'
+          FillText 'Text or web link' 'Share this sample between displays'
+          Activate 'Save'
+          Activate 'Scratchpad'
+          Activate 'New note'
+          FillText 'Note content' 'Sample for recovery'
+          ReadSample
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000)) { throw 'App did not close' }
+          if ($app.ExitCode -ne 0) { throw "App exit $($app.ExitCode)" }
+          Write-Host 'Switches, file browser and normal exit OK.'
+          # Verify the selected directory, not just the title on an already open window.
+          $sampleA = Join-Path $env:USERPROFILE 'Documents\Donna Sample A'
+          $sampleB = Join-Path $env:USERPROFILE ('Documents\Donna Sample B '+[char]0x00e9+' & 2')
+          $null = New-Item -ItemType Directory -Path $sampleA,$sampleB
+          Set-Content -LiteralPath "$sampleA\First marker.txt" -Value 'One'
+          Set-Content -LiteralPath "$sampleB\Second marker.txt" -Value 'Two'
+          function AssertDonnaList([string]$marker, [string]$old) {
+            $endAt = [DateTime]::UtcNow.AddSeconds(25)
+            do {
+              foreach ($view in $uia::RootElement.FindAll($scope::Children,$processFilter)) {
+                try {
+                  if ($view.Current.Name -ne 'Donna Files' -or $view.Current.ProcessId -ne $app.Id) { continue }
+                  $names = @($view.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })
+                  if (($names -like "*$marker*") -and !($names -like "*$old*")) {
+                    Write-Host 'Verified Donna Files displays' $marker 'without' $old
+                    return
+                  }
+                } catch [System.Windows.Automation.ElementNotAvailableException] {}
+              }
+              Start-Sleep -Milliseconds 500
+            } while ([DateTime]::UtcNow -lt $endAt)
+            throw "Did not find the selected folder's sample in Donna Files: $marker"
+          }
+          $app = Start-Process "$root\Donna Desk.exe" -ArgumentList ('--force-renderer-accessibility --folder "' + $sampleA + '"') -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          AssertDonnaList 'First marker.txt' 'Second marker.txt'
+          $next = Start-Process "$root\Donna Desk.exe" -ArgumentList ('--folder "' + $sampleB + '"') -PassThru
+          if (!$next.WaitForExit(18000)) { throw 'Second request failed to hand off' }
+          AssertDonnaList 'Second marker.txt' 'First marker.txt'
+          $mainRequest = Start-Process "$root\Donna Desk.exe" -PassThru
+          if (!$mainRequest.WaitForExit(18000)) { throw 'Home did not hand off' }
+          $checkHome = FindControl 'Switch to Dr Doom' 25
+          Start-Sleep -Seconds 2
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Folder test shutdown failed' }
+          Write-Host 'Verified cold start and active folder handoff across paths with spaces and Unicode.'
+          tar.exe -xf .\portable.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          $app = Start-Process -FilePath (Resolve-Path '.\Donna Desk\Donna Desk.exe').Path -ArgumentList '--force-renderer-accessibility' -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Portable helper missing' }
+          Activate 'Scratchpad'
+          $storedNote = FindControl 'Note content' 15 'Value'
+          if ($storedNote.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'Sample for recovery') { throw 'Note missing after portable restart' }
+          ReadSample
+          Activate 'Settings'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Portable shutdown error' }
+          Write-Host 'Portable startup, saved content and normal exit OK.'
+          $app = Start-Process "$root\Donna Desk.exe" -ArgumentList '--force-renderer-accessibility' -PassThru
+          $processFilter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty, $app.Id)
+          $switchControl = FindControl 'Switch to Dr Doom' 45
+          Start-Sleep -Seconds 3
+          Activate 'Settings'
+          $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
+          if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
+          $toggle = FindControl 'Open in Donna Files' 14 'Toggle'
+          $toggle.SetFocus()
+          Start-Sleep -Milliseconds 350
+          $choice = $null
+          if ($toggle.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$choice)) { $choice.Toggle() }
+          elseif ($toggle.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$choice)) { $choice.Invoke() }
+          else { throw 'Explorer action did not expose a switch' }
+          NativeDialog 'Enable'
+          if (!(Test-Path "$entry\command")) { throw 'Explorer action missing' }
+          $expected = '"' + $root + '\Donna Desk.exe" --folder "%1"'
+          if ((Get-Item "$entry\command").GetValue('') -ne $expected) { throw 'Wrong folder action' }
+          Write-Host 'Opt-in Explorer folder action verified.'
+          Start-Sleep -Seconds 1
+          Start-Process -FilePath $sampleB -Verb 'DonnaDeskFiles'
+          AssertDonnaList 'Second marker.txt' 'First marker.txt'
+          Start-Process -FilePath $sampleA -Verb 'DonnaDeskFiles'
+          AssertDonnaList 'First marker.txt' 'Second marker.txt'
+          Write-Host 'Verified the Windows shell folder action with two different folders.'
+          Start-Sleep -Seconds 2
+          Activate 'Restore'
+          NativeDialog 'Restore'
+          Start-Sleep -Seconds 2
+          if (Test-Path $entry) { throw 'Restore left the Explorer menu' }
+          $current = Get-Content -Raw $prefs | ConvertFrom-Json
+          if (!$current.prefs.pause -or $current.prefs.island -or $current.prefs.edge) { throw 'Desktop features still on' }
+          ReadSample
+          VerifyRestored
+          Write-Host 'Restore Windows removed folder action and paused the desktop.'
+          Activate 'Quit'
+          if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw 'Installed app shutdown failed after Restore' }
+      - name: Match the entire installed app with the portable build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Test-Path '.\Donna Desk\Donna Desk.exe')) {
+            tar.exe -xf .\portable.zip
+            if ($LASTEXITCODE -ne 0) { throw 'Portable extraction failed' }
+          }
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          $portable = (Resolve-Path '.\Donna Desk').Path
+          $files = Get-ChildItem -LiteralPath $portable -Recurse -File
+          if ($files.Count -lt 90) { throw 'Portable package incomplete' }
+          foreach ($item in $files) {
+            $suffix = $item.FullName.Substring($portable.Length+1)
+            $installed = Join-Path $root $suffix
+            if ((Get-FileHash -LiteralPath $item.FullName).Hash -ne (Get-FileHash -LiteralPath $installed).Hash) { throw "Mismatch on $suffix" }
+          }
+          Write-Host 'Compared' $files.Count 'portable files with the installed build.'
+      - name: Exercise the uninstaller and verify profile retention
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          $profile = "$env:LOCALAPPDATA\Donna Desk\Profile"
+          $null = New-Item -ItemType Directory -Force $profile
+          Set-Content "$profile\probe.txt" -Value 'kept'
+          $left = Get-Process -Name 'Donna Desk','DonnaHost' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$root\*" }
+          if ($left) { $left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+          # A fixture on an ephemeral hosted Windows machine only.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or '${{ runner.environment }}' -ne 'github-hosted') { throw 'Expected a hosted test desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaRecoveryProbe {
+            [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+            interface Paper {
+              void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id,[MarshalAs(UnmanagedType.LPWStr)]string pic);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string id);
+              [return:MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint i);
+              uint GetMonitorDevicePathCount();
+              void GetMonitorRect([MarshalAs(UnmanagedType.LPWStr)]string id, out Rect r);
+              void SetBackgroundColor(uint c);
+              uint GetBackgroundColor();
+              void SetPosition(int value);
+              int GetPosition();
+            }
+            [StructLayout(LayoutKind.Sequential)] struct Rect { public int l,t,r,b; }
+            [StructLayout(LayoutKind.Sequential)] struct Bar {
+              public uint size; public IntPtr handle; public uint msg,edge; public Rect rect; public IntPtr flags;
+            }
+            [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg, ref Bar data);
+            static Paper Get() { return (Paper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD"))); }
+            public static int AutoHide(){ Bar b = new Bar(); b.size=(uint)Marshal.SizeOf(typeof(Bar)); return (int)(SHAppBarMessage(4,ref b).ToUInt64()&1); }
+            public static int Fit() { var p=Get(); try {return p.GetPosition();} finally {Marshal.FinalReleaseComObject(p);} }
+            public static string Picture(){
+              var p=Get();
+              try {
+                for(uint i=0;i<p.GetMonitorDevicePathCount();i++) {
+                  string id=p.GetMonitorDevicePathAt(i);
+                  Rect r; p.GetMonitorRect(id,out r);
+                  if(r.r>r.l&&r.b>r.t)return p.GetWallpaper(id);
+                }
+              } finally { Marshal.FinalReleaseComObject(p); }
+              throw new InvalidOperationException("Missing screen");
+            }
+            public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
+          }
+          '@
+          $probe = "$env:RUNNER_TEMP\before-donna.jpg"
+          $history = "$env:LOCALAPPDATA\Donna Desk\Recovery"
+          function InstallFixture {
+            $pic=New-Object Drawing.Bitmap 800,500
+            $context=[Drawing.Graphics]::FromImage($pic)
+            $context.Clear([Drawing.Color]::CornflowerBlue)
+            $context.Dispose()
+            $pic.Save($probe,[Drawing.Imaging.ImageFormat]::Jpeg)
+            $pic.Dispose()
+            $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+            if (!(Test-Path $key)) { $null=New-Item -Path $key -Force }
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+            [DonnaRecoveryProbe]::Prepare($probe)
+            Start-Sleep -Seconds 1
+            if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Fixture wallpaper not ready' }
+            Write-Host 'Fixture set. Fit and auto-hide' ([DonnaRecoveryProbe]::Fit()) ([DonnaRecoveryProbe]::AutoHide())
+          }
+          function VerifySaved {
+            if (!(Test-Path "$history\desktop.json")) { throw 'The recovery journal was not created.' }
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.bar -lt 0 -or ($record.bar -band 1) -ne $beforeBar -or $record.fit -ne 2 -or $record.screens.Count -lt 1 -or $record.plate -notin 'a','b') { throw 'Incomplete desktop journal' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if ($live -notlike "$history\Art\*\iron*.png") { throw 'Personal image was not applied' }
+            if ([DonnaRecoveryProbe]::Fit() -ne 4 -or [DonnaRecoveryProbe]::AutoHide() -ne 1) { throw 'Expected desktop controls did not apply' }
+            foreach($display in $record.screens){
+              if ($display.original -ne $probe) { throw 'Original path not saved' }
+              $archive="$history\Originals\$($display.copy)"
+              if ((Get-FileHash $archive).Hash -ne (Get-FileHash $probe).Hash) { throw 'Wrong wallpaper bytes saved' }
+            }
+            foreach($p in 'iron','iron-wide') {
+              $variant="$history\Art\$($record.plate)\$p.png"
+              $template="$root\resources\native\papers\$p.png"
+              if ((Get-FileHash $variant).Hash -eq (Get-FileHash $template).Hash) { throw 'Unmodified reactor template' }
+              $img=[Drawing.Image]::FromFile($variant)
+              if ($img.Width -notin 3440,3928 -or $img.Height -notin 1440,1964) { throw 'Wrong engraving size' }
+              $img.Dispose()
+            }
+            Write-Host 'Verified per-display backups, both personalised files, position and auto-hide.'
+          }
+          function VerifyRestored {
+            $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($record.fit -ne -1 -or $record.bar -ne -1 -or $record.screens.Count -ne 0) { throw 'Recovery still pending' }
+            $live=[DonnaRecoveryProbe]::Picture()
+            if (!(Test-Path $live) -or (Get-FileHash $live).Hash -ne $beforeHash -or [DonnaRecoveryProbe]::Fit() -ne 2 -or [DonnaRecoveryProbe]::AutoHide() -ne $beforeBar) { throw 'Picture bytes, fit or taskbar not restored' }
+            Write-Host 'Verified original live wallpaper bytes, picture fit and taskbar restored.'
+          }
+
+          InstallFixture
+          $beforeHash=(Get-FileHash $probe).Hash
+          $beforeBar=[DonnaRecoveryProbe]::AutoHide()
+          @'
+          const assert = require('node:assert/strict')
+          const path = require('node:path')
+          const {Bridge} = require('./Windows/app/windows.cjs')
+          const bridge = new Bridge(path.join(process.env.LOCALAPPDATA,'Programs','Donna Desk','resources','native','DonnaHost.exe'))
+          ;(async()=>{
+            try{
+              await bridge.connect()
+              for (const name of ['June','Riley']) {
+                const status = await bridge.request('personalise',{name,theme:'iron',desktop:true,hood:true},60000)
+                assert(status.wallpaper && status.taskbar)
+                assert.notEqual(status.plate, bridge.previous)
+                bridge.previous=status.plate
+              }
+            } finally { await bridge.stop() }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          '@ | node
+          if ($LASTEXITCODE -ne 0) { throw 'Reapplying for uninstall failed' }
+          VerifySaved
+          # Move only this disposable picture to verify fallback to the saved bytes.
+          Move-Item -LiteralPath $probe -Destination "$probe.moved"
+          $un = Start-Process -FilePath "$root\Uninstall Donna Desk.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($un.ExitCode -ne 0) { throw "Uninstaller exit $($un.ExitCode)" }
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
+          $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
+          for ($i=0; $i -lt 30 -and (Test-Path "$root\Donna Desk.exe"); $i++) { Start-Sleep -Seconds 1 }
+          if ((Test-Path $key) -or (Test-Path $start) -or (Test-Path "$root\Donna Desk.exe") -or (Test-Path "$root\resources\native\DonnaHost.exe")) { throw 'Uninstall left application files or registration' }
+          if ((Get-Content "$profile\probe.txt") -ne 'kept') { throw 'Profile not retained' }
+          if ((Get-Content "$profile\Before upgrade.txt") -ne 'Profile preserved') { throw 'Existing profile lost on removal' }
+          if ((Get-Content "$root\Unmanaged sample.txt") -ne 'Unmanaged file preserved') { throw 'Unmanaged file lost on removal' }
+          VerifyRestored
+          Write-Host 'Removed installed components, kept profile and unrelated file.'
+      - name: Run application logic tests on Windows
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location .\Windows
+          $tests = @(Get-ChildItem .\tests\*.test.cjs | ForEach-Object { $_.FullName })
+          node --test @tests
+          if ($LASTEXITCODE -ne 0) { throw 'Logic check failed' }
+  wizard:
+    name: Setup wizard (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: x64
+            digest: 89dec02eb0e408a8a106c9841714cc9e96affcfa24099bbbbd88504c5315d0ff
+          - os: windows-11-arm
+            target: arm64
+            digest: 7f1affebdd625e525d3fe3ed49f5ff3663c11ac56d9e14c5c3f00b3a6cd00ddb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 28
+    env:
+      ARCH: ${{ matrix.target }}
+      HASH: ${{ matrix.digest }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Verify the staged candidate against the exact local digests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
+          function Fetch([string]$name, [string]$file, [string]$hash) {
+            curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
+            if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
+            Write-Host "Verified $name"
+          }
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
+      - name: Protect a pre-existing folder and check the real setup wizard
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Disposable runner required' }
+          $root = "$env:LOCALAPPDATA\Programs\Donna Desk"
+          if (Test-Path $root) { throw 'Test requires a clean PC' }
+          $null = New-Item -ItemType Directory -Path $root
+          $sample = "$root\Before setup.txt"
+          Set-Content -LiteralPath $sample -Value 'Keep this sample'
+          $protected = Start-Process .\setup.exe -ArgumentList '/S' -PassThru
+          if (!$protected.WaitForExit(150000)) { throw 'Existing folder check timed out' }
+          if ((Get-Content $sample) -ne 'Keep this sample' -or @(Get-ChildItem $root -Force).Count -ne 1) { throw 'Foreign location was modified' }
+          $safety = "$root sample from before setup"
+          if (Test-Path $safety) { throw 'Test directory occupied' }
+          Move-Item -LiteralPath $root -Destination $safety
+          Write-Host 'Verified setup leaves an unrelated, non-empty folder untouched.'
+          Add-Type -AssemblyName WindowsBase
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $uia = [System.Windows.Automation.AutomationElement]
+          $scope = [System.Windows.Automation.TreeScope]
+          $all = [System.Windows.Automation.Condition]::TrueCondition
+          # NSIS presents ordinary Win32 buttons as panes without Invoke on some hosted desktops.
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DonnaWizardCheck {
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint processId);
+            [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+            [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+            public static void ClickInstallOrFinish(IntPtr dialog, IntPtr button, int setupProcess) {
+              uint pid;
+              if (dialog == IntPtr.Zero || button == IntPtr.Zero || GetDlgItem(dialog, 1) != button ||
+                  GetWindowThreadProcessId(button, out pid) == 0 || pid != setupProcess || !IsWindowEnabled(button))
+                throw new InvalidOperationException("Cannot verify the setup page button");
+              if (!PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero)) // Win32 BM_CLICK
+                throw new InvalidOperationException("Could not press the default setup page button");
+            }
+          }
+          '@
+          $wizard = Start-Process -FilePath .\setup.exe -PassThru
+          $filter = New-Object System.Windows.Automation.PropertyCondition($uia::ProcessIdProperty,$wizard.Id)
+          $limit = [DateTime]::UtcNow.AddSeconds(70)
+          $started = $false
+          $finished = $false
+          $lastControls = 'unknown'
+          $lastHandle = -1
+          $lastPress = ''
+          do {
+            $wizard.Refresh()
+            if ($wizard.HasExited) { throw "Unexpected setup exit $($wizard.ExitCode)" }
+            $handle = $wizard.MainWindowHandle
+            $owned = $uia::RootElement.FindAll($scope::Children,$filter)
+            if ($handle.ToInt64() -ne $lastHandle) {
+              $lastHandle = $handle.ToInt64()
+              Write-Host 'Setup windows' $owned.Count $wizard.MainWindowTitle $lastHandle
+            }
+            $windows = @($owned | ForEach-Object { $_ })
+            if ($windows.Count -eq 0 -and $lastHandle -ne 0) { $windows = @($uia::FromHandle($handle)) }
+            foreach ($dialog in $windows) {
+              if ($dialog.Current.ProcessId -ne $wizard.Id) { continue }
+              $parts = $dialog.FindAll($scope::Descendants,$all)
+              $labels = $dialog.Current.ClassName + ' / ' + $dialog.Current.Name + ' / ' + (($parts | Where-Object { $_.Current.ClassName -match 'Button' } | ForEach-Object { "$($_.Current.Name) ($($_.Current.AutomationId) $($_.Current.IsEnabled))" }) -join ' / ')
+              if ($labels -ne $lastControls) {
+                Write-Host 'Setup page' $labels
+                ($parts | Where-Object { $_.Current.ClassName -match 'Button|Static' }) | Select-Object -First 14 | ForEach-Object { Write-Host 'Setup item' $_.Current.ControlType.ProgrammaticName $_.Current.ClassName $_.Current.AutomationId ($_.Current.Name -replace '[\n\r]+',' ') }
+                $lastControls = $labels
+              }
+              foreach ($button in $parts) {
+                $label = ($button.Current.Name -replace '[&><\s]','')
+                if ($label -notin @('Next','Install','Finish') -or $label -eq $lastPress) { continue }
+                if (!$button.Current.IsEnabled -or $button.Current.ProcessId -ne $wizard.Id) { continue }
+                if ($button.Current.ClassName -notmatch 'Button' -and $button.Current.ControlType -ne [System.Windows.Automation.ControlType]::Button) { continue }
+                if ($label -eq 'Finish') {
+                  if (!$started) { throw 'Skipped install page' }
+                  $launch = $parts | Where-Object { ($_.Current.Name -replace '&','') -eq 'Open Donna Desk' } | Select-Object -First 1
+                  if (!$launch) { throw 'No launch checkbox on the finish page' }
+                  $toggle = $null
+                  if ($launch.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle) -and $toggle.Current.ToggleState.ToString() -ne 'On') { throw 'Open Donna Desk not selected by default' }
+                  $finished = $true
+                } else {
+                  $started = $true
+                  $limit = [DateTime]::UtcNow.AddMinutes(4)
+                }
+                if ($dialog.Current.ClassName -ne '#32770' -or $dialog.Current.Name -notmatch '^Donna Desk Setup' -or $button.Current.AutomationId -ne '1') { throw 'Unexpected setup ownership or button' }
+                $invoke = $null
+                if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$invoke)) {
+                  $invoke.Invoke()
+                } else {
+                  [DonnaWizardCheck]::ClickInstallOrFinish([IntPtr]$dialog.Current.NativeWindowHandle,[IntPtr]$button.Current.NativeWindowHandle,$wizard.Id)
+                }
+                $lastPress = $label
+                Write-Host "Activated Setup $label"
+                Start-Sleep -Milliseconds 1850
+                break
+              }
+              if ($finished) { break }
+            }
+            Start-Sleep -Milliseconds 650
+          } while (!$finished -and [DateTime]::UtcNow -lt $limit)
+          if (!$finished -or !$wizard.WaitForExit(25000) -or $wizard.ExitCode -ne 0) { throw 'Interactive setup did not finish' }
+          if ((Get-Content "$safety\Before setup.txt") -ne 'Keep this sample') { throw 'Unexpected data change' }
+          $desk = "$root\Donna Desk.exe"
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath -ne $desk) { throw 'Incorrect Start shortcut' }
+          $ownedCompanion = "$root\resources\native\DonnaHost.exe"
+          function DonnaTopWindow([string]$title) {
+            $named = New-Object System.Windows.Automation.PropertyCondition($uia::NameProperty,$title)
+            $deadline = [DateTime]::UtcNow.AddSeconds(55)
+            do {
+              foreach ($window in $uia::RootElement.FindAll($scope::Children,$named)) {
+                $owner = Get-Process -Id $window.Current.ProcessId -ErrorAction SilentlyContinue
+                if ($owner.Path -eq $desk -and $window.Current.ClassName -eq 'Chrome_WidgetWin_1' -and $window.Current.BoundingRectangle.Width -gt 540 -and $window.Current.BoundingRectangle.Height -gt 325) {
+                  return $window
+                }
+              }
+              Start-Sleep -Milliseconds 450
+            } while ([DateTime]::UtcNow -lt $deadline)
+            throw "Donna window missing: $title"
+          }
+          $dashboard = DonnaTopWindow 'Donna Desk'
+          $firstPid = $dashboard.Current.ProcessId
+          Start-Sleep -Seconds 3
+          if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $ownedCompanion })) { throw 'Installed helper not running' }
+          Write-Host 'Verified default Finish opens the installed Donna Desk and native companion.'
+          Start-Process -FilePath $shortcut
+          Start-Sleep -Seconds 4
+          if ((DonnaTopWindow 'Donna Desk').Current.ProcessId -ne $firstPid) { throw 'Wrong app instance from Start' }
+          if (@(Get-Process -Name DonnaHost | Where-Object { $_.Path -eq $ownedCompanion }).Count -ne 1) { throw 'Start created a second helper' }
+          Write-Host 'Verified Start reuses the running app and companion.'
+          $request = Start-Process -FilePath $desk -ArgumentList ('--folder "' + $safety + '"') -PassThru
+          if (!$request.WaitForExit(22000)) { throw 'Directory request did not hand off to the open app' }
+          $folderView = DonnaTopWindow 'Donna Files'
+          if ($folderView.Current.ProcessId -ne $firstPid) { throw 'Wrong process for Donna Files' }
+          if ((Get-Content "$safety\Before setup.txt") -ne 'Keep this sample') { throw 'Folder action changed existing data' }
+          Write-Host 'Verified --folder handoff opens Donna Files from the same running app.'
