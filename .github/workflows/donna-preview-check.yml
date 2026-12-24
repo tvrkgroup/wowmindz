@@ -172,10 +172,23 @@ jobs:
           $set=$native.GetMethod('SetPicture',$flags)
           $copy="$env:RUNNER_TEMP\spiprobe.jpg"
           Copy-Item $probe $copy
-          $word=New-Object System.Text.StringBuilder 32768
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Reflection;
+          using System.Text;
+          public static class DonnaSystemPictureTest {
+            public static string Read(MethodInfo get) {
+              var text=new StringBuilder(32768);
+              if(!(bool)get.Invoke(null,new object[]{(uint)115,(uint)text.Capacity,text,(uint)0}))
+                throw new InvalidOperationException("SPI_GETDESKWALLPAPER failed.");
+              return text.ToString();
+            }
+          }
+          '@
           if (!$set.Invoke($null,@([uint32]20,[uint32]0,[string]$copy,[uint32]3))) { throw 'Windows declined a test SPI picture' }
           Start-Sleep -Milliseconds 600
-          if (!$get.Invoke($null,@([uint32]115,[uint32]32768,$word,[uint32]0)) -or $word.ToString() -ne $copy) { throw 'SPI live path not confirmed' }
+          $liveCopy=[DonnaSystemPictureTest]::Read($get)
+          if ($liveCopy -ne $copy) { throw "SPI live path not confirmed. Windows reported $liveCopy" }
           if (!$set.Invoke($null,@([uint32]20,[uint32]0,[string]$probe,[uint32]3))) { throw 'SPI fixture restore failed' }
           Start-Sleep -Milliseconds 600
           if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Windows shell did not confirm the SPI fixture restore' }
@@ -227,7 +240,26 @@ jobs:
           "@
           if (![DonnaHoverProbe]::SetPhysicalCursorPos(28,260)) { throw 'Hosted interactive pointer unavailable' }
           Start-Sleep -Milliseconds 700
-          $open=FindControl 'Open notch' 12 'Button'
+          # Electron's non-activating notch does not have to support UIA Invoke.
+          # Check its actual button geometry while moving the real pointer.
+          function ReadNotchButton([string]$label,[int]$seconds=8) {
+            $limit = [DateTime]::UtcNow.AddSeconds($seconds)
+            do {
+              if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
+              foreach ($win in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
+                try {
+                  foreach ($control in $win.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)) {
+                    if ($control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $control.Current.Name -ceq $label) {
+                      return $control
+                    }
+                  }
+                } catch [System.Windows.Automation.ElementNotAvailableException] {}
+              }
+              Start-Sleep -Milliseconds 100
+            } while ([DateTime]::UtcNow -lt $limit)
+            throw "No notch button named $label"
+          }
+          $open=ReadNotchButton 'Open notch' 12
           $rect=$open.Current.BoundingRectangle
           Write-Host 'Initial notch bar' $rect
           if ($rect.Width -lt 200 -or $rect.Height -lt 40) { throw 'Closed notch appears clipped' }
@@ -236,19 +268,19 @@ jobs:
           for($k=0;$k -lt 2;$k++){
             $watch=[Diagnostics.Stopwatch]::StartNew()
             if (![DonnaHoverProbe]::SetPhysicalCursorPos($x,$y)) { throw 'No pointer in the hosted test window' }
-            $active=FindControl 'Close notch' 6 'Button'
+            $active=ReadNotchButton 'Close notch'
             $openTime=$watch.ElapsedMilliseconds
             Start-Sleep -Milliseconds 380
-            $expanded=(FindControl 'Close notch' 5 'Button').Current.BoundingRectangle
-            $pin=FindControl 'Keep notch open' 5 'Button'
+            $expanded=(ReadNotchButton 'Close notch').Current.BoundingRectangle
+            $pin=ReadNotchButton 'Keep notch open'
             if ($expanded.Width -le $rect.Width -or $expanded.Height -ne $rect.Height) { throw 'Unexpected expanded notch geometry' }
             if ([Math]::Abs(($expanded.Left+$expanded.Width/2)-$x) -gt 2) { throw 'The notch moved off centre.' }
             $watch.Restart()
             $null=[DonnaHoverProbe]::SetPhysicalCursorPos(28,260)
-            $folded=FindControl 'Open notch' 6 'Button'
+            $folded=ReadNotchButton 'Open notch'
             $closedTime=$watch.ElapsedMilliseconds
             Start-Sleep -Milliseconds 380
-            $endRect=(FindControl 'Open notch' 5 'Button').Current.BoundingRectangle
+            $endRect=(ReadNotchButton 'Open notch').Current.BoundingRectangle
             if ([Math]::Abs($endRect.Width - $rect.Width) -gt 2 -or [Math]::Abs($endRect.Left - $rect.Left) -gt 2) { throw 'Fold did not return to the native bounds.' }
             Write-Host 'Pointer hover cycle' ($k+1) 'stable expanded bar' $expanded 'UIA observed open/close (ms incl. poll)' $openTime $closedTime
           }
@@ -584,7 +616,7 @@ jobs:
           Start-Sleep -Seconds 3
           Activate 'Settings'
           Activate 'Check desktop'
-          $checkControl = FindControl 'Copy report' 16 'Button'
+          $checkControl = FindControl 'Copy report' 16
           Activate 'Done'
           Write-Host 'Verified in-app read-only Windows desktop diagnostic.'
           $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
@@ -698,6 +730,15 @@ jobs:
             Write-Host 'Verified original live wallpaper bytes, picture fit and taskbar restored.'
           }
 
+          if (Test-Path "$history\desktop.json") {
+            $prior=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+            if ($prior.screens.Count -gt 0 -or $prior.bar -ge 0) {
+              if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a hosted Windows job' }
+              $clean=Start-Process "$root\resources\native\DonnaHost.exe" -ArgumentList '--restore-settings' -Wait -PassThru
+              if ($clean.ExitCode -notin 0,8) { throw 'Prior recovery still pending' }
+              Write-Host 'Restored earlier test desktop before the independent uninstall check.'
+            }
+          }
           InstallFixture
           $beforeHash=(Get-FileHash $probe).Hash
           $beforeBar=[DonnaRecoveryProbe]::AutoHide()
