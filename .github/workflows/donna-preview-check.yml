@@ -13,12 +13,12 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            portable: 8c3b1dac692fcd8196f635ab8c770b4975a3355922618fd288b58fb1de725f09
-            digest: a8a16042ca3ab6c3637398aa825791b0f224bbb8997f2a519022e031ae1eae5c
+            portable: bce38aa4d25af6347e3e9d5d1e1536b3292f80d860dbe021a97f8b6dfd2af131
+            digest: 1f791e81a85e123942d1255fb48b4020de3ece11b69b1a78671e31bb149bc097
           - os: windows-11-arm
             target: arm64
-            portable: 216a48450ae3d645f62bb1062f6dd2592d7e9fd999b63e45c86026266c0a1dc3
-            digest: fc677778b1e7b51602c6a5f30cd6aabc721048ffaf17fcfeb82bd8fcb5561465
+            portable: b28f22404b06fc2a4dca23708170dae16a243ccc2cda4979cc04c630da2a038d
+            digest: 27e82d42f60bb3cc243ce0bb102ca12d1599f528fb5c32e9bf0290b139e8df27
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
@@ -33,19 +33,19 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.1-preview.6/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
             curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
-          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 2e6d2431309cb8edd1fd95ad201cf665e2f2c05a618bee40173052d4d5ad56c1
-          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
-          $root = $root.Replace('5.8.0-preview.5','5.7.0-preview.4')
-          $previous = if ($env:ARCH -eq 'arm64') { '4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3' } else { '3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f' }
-          Fetch "Donna-Desk-5.7.0-preview.4-$env:ARCH-Setup.exe" prior.exe $previous
+          Fetch "Donna-Desk-5.8.1-preview.6-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 1733963dd5cd98a1a5ff7c81ff5b4ec64f0bfccbbba162d5ff2b615b089dbfb0
+          Fetch "Donna-Desk-5.8.1-preview.6-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
+          $root = $root.Replace('5.8.1-preview.6','5.8.0-preview.5')
+          $previous = if ($env:ARCH -eq 'arm64') { 'fc677778b1e7b51602c6a5f30cd6aabc721048ffaf17fcfeb82bd8fcb5561465' } else { 'a8a16042ca3ab6c3637398aa825791b0f224bbb8997f2a519022e031ae1eae5c' }
+          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" prior.exe $previous
           tar.exe -xf .\src.zip
           if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
       - name: Upgrade the previous preview and check Start and Installed apps
@@ -57,7 +57,7 @@ jobs:
           $priorSetup = Start-Process .\prior.exe -ArgumentList '/S' -Wait -PassThru
           if ($priorSetup.ExitCode -ne 0 -or !(Test-Path "$root\Donna Desk.exe")) { throw 'Original release install failed' }
           $before = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
-          if ($before.DisplayVersion -ne '5.7.0.4') { throw 'Original version missing' }
+          if ($before.DisplayVersion -ne '5.8.0.5') { throw 'Original version missing' }
           $profilePath = "$env:LOCALAPPDATA\Donna Desk\Profile"
           $null = New-Item -ItemType Directory -Path $profilePath -Force
           Set-Content -LiteralPath "$profilePath\Before upgrade.txt" 'Profile preserved'
@@ -68,7 +68,7 @@ jobs:
             if (!(Test-Path (Join-Path $root $file))) { throw "Missing $file" }
           }
           $key = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Local.Donna.Desk.Windows'
-          if ($key.DisplayVersion -ne '5.8.0.5' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
+          if ($key.DisplayVersion -ne '5.8.1.6' -or $key.InstallLocation -ne $root) { throw 'Installed apps entry mismatch' }
           $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Donna Desk.lnk'
           if (!(Test-Path $start)) { throw 'Missing Start link' }
           if ((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne "$root\Donna Desk.exe") { throw 'Wrong link' }
@@ -142,6 +142,119 @@ jobs:
             public static void Prepare(string path){var p=Get();try {p.SetWallpaper(null,path);p.SetPosition(2);} finally {Marshal.FinalReleaseComObject(p);}}
           }
           '@ | Set-Content -Encoding UTF8 -LiteralPath "$env:RUNNER_TEMP\DonnaRecoveryProbe.cs"
+      - name: Exercise the packaged Windows fallback APIs and independent setup
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Expected a disposable Windows desktop' }
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition (Get-Content -LiteralPath "$env:RUNNER_TEMP\DonnaRecoveryProbe.cs" -Raw -Encoding UTF8)
+          $root="$env:LOCALAPPDATA\Programs\Donna Desk"
+          $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+          if (!(Test-Path $key)) { $null=New-Item -Path $key -Force }
+          $probe="$env:RUNNER_TEMP\protected-donna.jpg"
+          $pic=New-Object Drawing.Bitmap 800,500
+          $ctx=[Drawing.Graphics]::FromImage($pic)
+          $ctx.Clear([Drawing.Color]::SeaGreen)
+          $ctx.Dispose()
+          $pic.Save($probe,[Drawing.Imaging.ImageFormat]::Jpeg)
+          $pic.Dispose()
+          $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+          [DonnaRecoveryProbe]::Prepare($probe)
+          Start-Sleep -Milliseconds 900
+          $beforeBar=[DonnaRecoveryProbe]::AutoHide()
+          if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Protected mode fixture failure' }
+          # Exercise the real packed SPI Unicode binding on a disposable picture.
+          $asm=[Reflection.Assembly]::LoadFrom("$root\resources\native\DonnaHost.exe")
+          $native=$asm.GetType('Donna.Appearance',$true)
+          $flags=[Reflection.BindingFlags]'NonPublic,Static'
+          $get=$native.GetMethod('GetPicture',$flags)
+          $set=$native.GetMethod('SetPicture',$flags)
+          $copy="$env:RUNNER_TEMP\spiprobe.jpg"
+          Copy-Item $probe $copy
+          $word=New-Object System.Text.StringBuilder 32768
+          if (!$set.Invoke($null,@([uint32]20,[uint32]0,[string]$copy,[uint32]3))) { throw 'Windows declined a test SPI picture' }
+          Start-Sleep -Milliseconds 600
+          if (!$get.Invoke($null,@([uint32]115,[uint32]32768,$word,[uint32]0)) -or $word.ToString() -ne $copy) { throw 'SPI live path not confirmed' }
+          if (!$set.Invoke($null,@([uint32]20,[uint32]0,[string]$probe,[uint32]3))) { throw 'SPI fixture restore failed' }
+          Start-Sleep -Milliseconds 600
+          if ([DonnaRecoveryProbe]::Picture() -ne $probe) { throw 'Windows shell did not confirm the SPI fixture restore' }
+          Write-Host 'Verified native SPI set, readback and recovery with a disposable picture.'
+          # Simulate the Windows Spotlight mode marker without starting a cloud service.
+          try {
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 3 -Force
+            @'
+          const assert = require('node:assert/strict')
+          const path = require('node:path')
+          const {Bridge} = require('./Windows/app/windows.cjs')
+          const bridge = new Bridge(path.join(process.env.LOCALAPPDATA,'Programs','Donna Desk','resources','native','DonnaHost.exe'))
+          ;(async()=>{
+            try {
+              await bridge.connect()
+              const view=await bridge.request('appearance',{inspect:true},15000)
+              assert.equal(view.desktopCheck.kind,'Spotlight')
+              const s=await bridge.request('personalise',{name:'Sample',theme:'iron',desktop:true,hood:true},60000)
+              assert.equal(s.wallpaper,false)
+              assert.equal(s.wallpaperSaved,false)
+              assert.equal(s.taskbar,true)
+              assert.equal(s.pictureIssue?.next,'picture')
+              assert.equal(s.pictureIssue?.step,'Background mode')
+              assert(['a','b'].includes(s.plate))
+              const reset=await bridge.request('taskbar',{on:false},15000)
+              assert.equal(reset.taskbarSaved,false)
+              console.log('Protected-background marker preserved. Independent engraving and taskbar toggling OK.')
+            } finally { await bridge.stop() }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          '@ | node
+            if ($LASTEXITCODE -ne 0) { throw 'Protected background check failed.' }
+            if ([DonnaRecoveryProbe]::Picture() -ne $probe -or [DonnaRecoveryProbe]::AutoHide() -ne $beforeBar) { throw 'Unexpected desktop or taskbar change' }
+          } finally {
+            $null=New-ItemProperty -Path $key -Name BackgroundType -PropertyType DWord -Value 0 -Force
+          }
+
+      - name: Prepare a real pointer check for the hosted Windows desktop
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          @'
+          # Only on the disposable, hosted test desktop.
+          if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Expected the installed app on a hosted runner' }
+          if (!$applied.prefs.islandHover -or !$applied.prefs.desktopShelf -or !$applied.prefs.folders) { throw 'First-run Donna layout is incomplete.' }
+          Add-Type -TypeDefinition @"
+          using System.Runtime.InteropServices;
+          public static class DonnaHoverProbe {
+            [DllImport("user32.dll",SetLastError=true)] public static extern bool SetPhysicalCursorPos(int x, int y);
+          }
+          "@
+          if (![DonnaHoverProbe]::SetPhysicalCursorPos(28,260)) { throw 'Hosted interactive pointer unavailable' }
+          Start-Sleep -Milliseconds 700
+          $open=FindControl 'Open notch' 12 'Button'
+          $rect=$open.Current.BoundingRectangle
+          Write-Host 'Initial notch bar' $rect
+          if ($rect.Width -lt 200 -or $rect.Height -lt 40) { throw 'Closed notch appears clipped' }
+          $x=[int]($rect.Left + $rect.Width / 2)
+          $y=[int]($rect.Top + $rect.Height / 2)
+          for($k=0;$k -lt 2;$k++){
+            $watch=[Diagnostics.Stopwatch]::StartNew()
+            if (![DonnaHoverProbe]::SetPhysicalCursorPos($x,$y)) { throw 'No pointer in the hosted test window' }
+            $active=FindControl 'Close notch' 6 'Button'
+            $openTime=$watch.ElapsedMilliseconds
+            Start-Sleep -Milliseconds 380
+            $expanded=(FindControl 'Close notch' 5 'Button').Current.BoundingRectangle
+            $pin=FindControl 'Keep notch open' 5 'Button'
+            if ($expanded.Width -le $rect.Width -or $expanded.Height -ne $rect.Height) { throw 'Unexpected expanded notch geometry' }
+            if ([Math]::Abs(($expanded.Left+$expanded.Width/2)-$x) -gt 2) { throw 'The notch moved off centre.' }
+            $watch.Restart()
+            $null=[DonnaHoverProbe]::SetPhysicalCursorPos(28,260)
+            $folded=FindControl 'Open notch' 6 'Button'
+            $closedTime=$watch.ElapsedMilliseconds
+            Start-Sleep -Milliseconds 380
+            $endRect=(FindControl 'Open notch' 5 'Button').Current.BoundingRectangle
+            if ([Math]::Abs($endRect.Width - $rect.Width) -gt 2 -or [Math]::Abs($endRect.Left - $rect.Left) -gt 2) { throw 'Fold did not return to the native bounds.' }
+            Write-Host 'Pointer hover cycle' ($k+1) 'stable expanded bar' $expanded 'UIA observed open/close (ms incl. poll)' $openTime $closedTime
+          }
+          Write-Host 'Real hover open and leave verified twice. The notch stayed centred.'
+
+          '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaHover.ps1" -Encoding UTF8
       - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -339,6 +452,7 @@ jobs:
           }
           if ($applied.prefs.click -or $applied.prefs.drag -or $applied.prefs.clipboard) { throw 'Unexpected capture feature' }
           VerifySaved
+          . "$env:RUNNER_TEMP\DonnaHover.ps1"
           $switchControl = FindControl 'Switch to Dr Doom' 45
           Start-Sleep -Seconds 3
           if (!(Get-Process -Name DonnaHost -ErrorAction SilentlyContinue)) { throw 'Companion not running with the app' }
@@ -377,7 +491,7 @@ jobs:
           Activate 'Back to voice'
           $fixtures = [Environment]::GetFolderPath('MyDocuments')
           if (!$fixtures -or !(Test-Path -LiteralPath $fixtures)) { throw 'Missing disposable Documents folder' }
-          $testName = 'Donna Exam Notes Preview Five.txt'
+          $testName = 'Donna Exam Notes Preview Six.txt'
           $testFile = Join-Path $fixtures $testName
           if (Test-Path -LiteralPath $testFile) { throw 'Expected a clean test folder' }
           [System.IO.File]::WriteAllText($testFile,'Only the name should be searched')
@@ -469,6 +583,10 @@ jobs:
           $switchControl = FindControl 'Switch to Dr Doom' 45
           Start-Sleep -Seconds 3
           Activate 'Settings'
+          Activate 'Check desktop'
+          $checkControl = FindControl 'Copy report' 16 'Button'
+          Activate 'Done'
+          Write-Host 'Verified in-app read-only Windows desktop diagnostic.'
           $entry = 'HKCU:\Software\Classes\Directory\shell\DonnaDeskFiles'
           if (Test-Path $entry) { throw 'Unexpected pre-existing menu' }
           $toggle = FindControl 'Open in Donna Files' 14 'Toggle'
@@ -631,10 +749,10 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            digest: a8a16042ca3ab6c3637398aa825791b0f224bbb8997f2a519022e031ae1eae5c
+            digest: 1f791e81a85e123942d1255fb48b4020de3ece11b69b1a78671e31bb149bc097
           - os: windows-11-arm
             target: arm64
-            digest: fc677778b1e7b51602c6a5f30cd6aabc721048ffaf17fcfeb82bd8fcb5561465
+            digest: 27e82d42f60bb3cc243ce0bb102ca12d1599f528fb5c32e9bf0290b139e8df27
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
@@ -649,14 +767,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $os = Get-CimInstance Win32_OperatingSystem
           Write-Host $os.Caption $os.BuildNumber $env:PROCESSOR_ARCHITECTURE
-          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.0-preview.5/'
+          $root = 'https://github.com/tvrkgroup/wowmindz/releases/download/donna-desk-v5.8.1-preview.6/'
           function Fetch([string]$name, [string]$file, [string]$hash) {
             curl.exe -fLsS --proto "=https" --proto-redir "=https" --retry 3 -o "$file" "$root$name"
             if ($LASTEXITCODE -ne 0) { throw "Download error ($name)" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $hash) { throw "Digest mismatch ($name)" }
             Write-Host "Verified $name"
           }
-          Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
+          Fetch "Donna-Desk-5.8.1-preview.6-$env:ARCH-Setup.exe" setup.exe $env:HASH
       - name: Protect a pre-existing folder and check the real setup wizard
         run: |
           $ErrorActionPreference = 'Stop'
