@@ -10,14 +10,25 @@ class EditorFixture {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point xy);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,System.Text.StringBuilder name,int max);
+    static string Kind(IntPtr window){
+        if(window==IntPtr.Zero)return "none";
+        var b=new System.Text.StringBuilder(120);
+        GetClassName(window,b,120);
+        return b.ToString();
+    }
+    static string diagnosis="";
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
     // On hosted Arm desktops, a newly launched GUI sometimes needs an actual click.
     // Limit that to the empty strip of this fixture. Never interact with a different form.
     static bool ActivateFixture(Form view){
         if(!view.Visible||!Environment.UserInteractive)return false;
-        var point=view.PointToScreen(new Point(15,15));
+        var point=view.PointToScreen(new Point(view.ClientSize.Width/2,view.ClientSize.Height-14));
+        diagnosis="fg="+Kind(GetForegroundWindow())+" target="+Kind(WindowFromPoint(point))+
+            " self="+Kind(view.Handle)+" desktop="+SystemInformation.VirtualScreen+" at="+point;
         if(WindowFromPoint(point)!=view.Handle)return false;
         Cursor.Position=point;
+        diagnosis+=" pointer="+Cursor.Position;
         if(Cursor.Position!=point||WindowFromPoint(point)!=view.Handle)return false;
         mouse_event(0x0002,0,0,0,UIntPtr.Zero);
         mouse_event(0x0004,0,0,0,UIntPtr.Zero);
@@ -56,6 +67,7 @@ class EditorFixture {
                     Console.WriteLine("OK "+command);
                 }else if(++attempts>=45){
                     wait.Stop();wait.Dispose();
+                    Console.Error.WriteLine("Hosted test desktop "+diagnosis);
                     Console.WriteLine("NOT READY shown="+shown+" foreground="+foreground+" focused="+focus+
                         " interactive="+Environment.UserInteractive+" clicked="+clicked+" noWindow="+(GetForegroundWindow()==IntPtr.Zero));
                 }else if(attempts%5==0){

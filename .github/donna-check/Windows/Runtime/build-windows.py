@@ -58,13 +58,16 @@ def make(build, dest, jobs):
     output = {}
     shutil.copyfile(root/'voice.manifest',build/'voice.manifest')
     (build/'voice.rc').write_text('1 24 "voice.manifest"\n')
-    for arch,proc in [('x64','x86_64'),('arm64','aarch64')]:
+    for arch,proc in [('x64-avx2','x86_64'),('x64','x86_64'),('arm64','aarch64')]:
+        fast=arch=='x64-avx2'
+        vector={'GGML_AVX','GGML_AVX2','GGML_FMA','GGML_F16C','GGML_BMI2'} if fast else set()
         triple = proc+'-w64-mingw32'
         cc = str(tc/'bin'/triple)+'-'
         manifest = build/('voice-'+arch+'.o')
         run([cc+'windres','-i','voice.rc','-O','coff','-o',str(manifest)],check=True,env=env,cwd=build)
         prefix = '-ffile-prefix-map='+str(build)+'=DonnaVoiceKit'
         flags = '-O2 -DNDEBUG -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 '+prefix
+        if fast:flags=flags.replace('-O2','-O3')
         for src,(sub,tools) in engines.items():
             folder = build/('build-'+src+'-'+arch)
             # llama.cpp already embeds common/win-app.manifest with the UTF-8 code page.
@@ -81,7 +84,7 @@ def make(build, dest, jobs):
                  '-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY','-DCMAKE_BUILD_TYPE=Release',
                  '-DCMAKE_EXE_LINKER_FLAGS=-static -Wl,--no-insert-timestamp -Wl,--gc-sections -s'+extra_manifest,
                  '-DCMAKE_C_FLAGS_RELEASE='+flags,'-DCMAKE_CXX_FLAGS_RELEASE='+flags,
-                 '-DGGML_SSE42=ON',*['-D'+key+'=OFF' for key in common],*options],env=env,check=True,cwd=build)
+                 '-DGGML_SSE42=ON',*['-D'+key+('=ON' if key in vector else '=OFF') for key in common],*options],env=env,check=True,cwd=build)
             run([str(cmake),'--build',str(folder),'--parallel',str(jobs),'--target',*tools],env=env,check=True,cwd=build)
             for tool in tools:
                 name = tool+'.exe'
@@ -94,7 +97,7 @@ def make(build, dest, jobs):
                     raise RuntimeError('Unexpected local build path')
                 if b'UTF-8</activeCodePage>' not in exe.read_bytes():
                     raise RuntimeError('Missing UTF-8 resource')
-                target = arch+'/'+sub+'/'+name
+                target = ('x64/avx2' if fast else arch)+'/'+sub+'/'+name
                 (dest/target).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(exe,dest/target)
                 output[target]={'sha256':sha(exe),'imports':sorted(imports)}
