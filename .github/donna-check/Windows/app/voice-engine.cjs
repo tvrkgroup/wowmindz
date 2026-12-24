@@ -98,7 +98,9 @@ class VoiceEngine{
       }else{
         requireValue(Object.hasOwn(languages,args.language),'Choose a speech language.')
         stdin=wave(args.audio)
-        options=['-m',path.join(this.root,'speech.bin'),'-l',args.language,'-nt','-np','-t',threads,...(args.translate?['-tr']:[]),'-f','-']
+        // With stdin as the input, whisper.cpp disables the usual segment callback.
+        // Request a text stream explicitly. Neither the recording nor the result goes to disk.
+        options=['-m',path.join(this.root,'speech.bin'),'-l',args.language,'-nt','-np','-ng','-nf','-bo','1','-bs','1','-t',threads,...(args.translate?['-tr']:[]),'-otxt','-of','-','-f','-']
       }
       requireValue(!job.stopped,'cancelled')
       const exe=writer?(picture?this.vlm:this.llm):this.asr
