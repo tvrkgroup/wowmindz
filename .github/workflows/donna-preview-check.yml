@@ -79,7 +79,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $sample = "$env:RUNNER_TEMP\voice-example.wav"
-          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav' -o "$sample"
+          curl.exe -fLsS --retry 3 'https://raw.githubusercontent.com/ggml-org/whisper.cpp/5eaee0cc9024eb9e9a99469199920c8b7f5cb9ec/samples/jfk.wav' -o "$sample"
           if ($LASTEXITCODE -ne 0) { throw 'Test audio unavailable' }
           node .\Windows\tests\voice-windows.cjs "$env:RUNNER_TEMP\TestApp" "$sample"
           if ($LASTEXITCODE -ne 0) { throw 'Offline model check failed' }

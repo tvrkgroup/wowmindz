@@ -12,7 +12,7 @@ async function run(){
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'Notices','versions.json')))
   for(const k of ['speech.bin','writer.gguf','vision.gguf'])assert.equal(await digest(path.join(root,k)),manifest[k].sha256)
   assert.equal(await digest(wav),'59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e')
-  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'DonnaVoiceTest-'))
+  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Donna எழுதுவோம் 日本語 -'))
   const engine=new VoiceEngine(root,profile)
   try{
     await engine.prepare()
@@ -47,6 +47,25 @@ async function run(){
     assert.equal(engine.jobs.size,0)
     assert.deepEqual(fs.readdirSync(engine.profile),[])
     console.log('Model cancellation, no retained microphone files and temporary prompt cleanup passed.')
+    // Exercise all three Windows loaders from an installation path outside a Western code page.
+    // Link immutable test inputs on one volume, copying only if the runner uses two volumes.
+    const alternate=path.join(profile,'சோதனை','Édition personnelle')
+    for(const key of ['speech.bin','writer.gguf','vision.gguf','speech/whisper-cli.exe','writer/llama-completion.exe','writer/llama-mtmd-cli.exe']){
+      const to=path.join(alternate,key)
+      fs.mkdirSync(path.dirname(to),{recursive:true})
+      try{fs.linkSync(path.join(root,key),to)}catch(e){
+        if(!['EXDEV','EPERM','EACCES','ENOTSUP'].includes(e.code))throw e
+        fs.copyFileSync(path.join(root,key),to,fs.constants.COPYFILE_EXCL)
+      }
+    }
+    const unicode=new VoiceEngine(alternate,profile)
+    try {
+      assert.match((await unicode.inference('hear',{language:'en',audio})).text,/country/i)
+      assert(core.output((await unicode.inference('writer',writer)).text).length>7)
+      assert.match(core.output((await unicode.inference('writer',question,picture)).text),/document/i)
+      assert.deepEqual(fs.readdirSync(unicode.profile),[])
+      console.log('Speech, writing and image helpers passed with Tamil, Japanese, accented Latin and spaces in the paths.')
+    }finally{unicode.cancel()}
   }finally{engine.cancel();fs.rmSync(profile,{recursive:true,force:true})}
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1})

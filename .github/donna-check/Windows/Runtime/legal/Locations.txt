@@ -1,0 +1,3 @@
+Offline city index
+Data from GeoNames (https://www.geonames.org/), cities15000, December 23, 2026. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Adapted by Donna Desk. Names, ISO country codes and approximate city coordinates are retained. Coordinates are rounded to two decimal places. Source archive SHA-256 bb108d4016cc176d669fc7daa87f3d6fff8a9efd62d4e659b9df08d2a7e1abec.
+Optional weather data from MET Norway (https://api.met.no/), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Temperature is rounded, wind converted to km/h and symbol codes presented as text. No affiliation or endorsement is implied.
