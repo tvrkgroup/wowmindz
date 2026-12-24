@@ -3,11 +3,26 @@
 using System;
 using System.Windows.Forms;
 using System.Threading;
+using System.Drawing;
 using System.Runtime.InteropServices;
 class EditorFixture {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point xy);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+    // On hosted Arm desktops, a newly launched GUI sometimes needs an actual click.
+    // Limit that to the empty strip of this fixture. Never interact with a different form.
+    static bool ActivateFixture(Form view){
+        if(!view.Visible||!Environment.UserInteractive)return false;
+        var point=view.PointToScreen(new Point(15,15));
+        if(WindowFromPoint(point)!=view.Handle)return false;
+        Cursor.Position=point;
+        if(Cursor.Position!=point||WindowFromPoint(point)!=view.Handle)return false;
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);
+        mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+        return true;
+    }
     [STAThread] static int Main(){
         if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true" || Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 2;
         Application.EnableVisualStyles();
@@ -31,7 +46,7 @@ class EditorFixture {
             // The runner can still be transferring activation from the launching console.
             // Only acknowledge this test's own foreground form once its field is ready.
             var wait=new System.Windows.Forms.Timer{Interval=60};
-            int attempts=0;
+            int attempts=0;bool clicked=false;
             wait.Tick+=delegate{
                 bool foreground=GetForegroundWindow()==view.Handle;
                 bool shown=IsWindowVisible(view.Handle);
@@ -41,8 +56,10 @@ class EditorFixture {
                     Console.WriteLine("OK "+command);
                 }else if(++attempts>=45){
                     wait.Stop();wait.Dispose();
-                    Console.WriteLine("NOT READY shown="+shown+" foreground="+foreground+" focused="+focus);
+                    Console.WriteLine("NOT READY shown="+shown+" foreground="+foreground+" focused="+focus+
+                        " interactive="+Environment.UserInteractive+" clicked="+clicked+" noWindow="+(GetForegroundWindow()==IntPtr.Zero));
                 }else if(attempts%5==0){
+                    if(!foreground&&command=="first"&&!clicked)clicked=ActivateFixture(view);
                     view.Activate();SetForegroundWindow(view.Handle);
                 }
             };
