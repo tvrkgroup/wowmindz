@@ -62,6 +62,9 @@ jobs:
           $null = New-Item -ItemType Directory -Path $profilePath -Force
           Set-Content -LiteralPath "$profilePath\Before upgrade.txt" 'Profile preserved'
           Set-Content -LiteralPath "$root\Unmanaged sample.txt" 'Unmanaged file preserved'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted Windows only' }
+          if (Test-Path "$profilePath\desk.json") { throw 'Unexpected existing synthetic profile' }
+          Set-Content -LiteralPath "$profilePath\desk.json" -Encoding Ascii -Value '{"schema":1,"intro":true,"prefs":{"notchWidth":102,"islandHover":false}}'
           $setup = Start-Process -FilePath .\setup.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Setup returned $($setup.ExitCode)" }
           foreach ($file in 'Donna Desk.exe','resources\native\DonnaHost.exe','Uninstall Donna Desk.exe','Donna-Installation.ini') {
@@ -288,7 +291,7 @@ jobs:
               Activate 'Quit'
               if (!$app.WaitForExit(18000) -or $app.ExitCode -ne 0) { throw "Shutdown failed at scale $factor" }
             }
-            Write-Host 'Verified physical pointer with forced 125% and 150% Electron display scaling.'
+            Write-Host 'Checked installed controls at 125% and 150%. The hit test identifies physical or UI Automation coverage above.'
           }
 
           if (![DonnaHoverProbe]::SetPhysicalCursorPos(28,260)) { throw 'Hosted interactive pointer unavailable' }
@@ -365,6 +368,28 @@ jobs:
 
 
           '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaHover.ps1" -Encoding UTF8
+          @'
+          # Only the hosted test owns these fixtures. Windows is still showing the
+          # original test picture. No Windows Spotlight service or account is used.
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Unexpected application or desktop' }
+          $neededStatus=FindControl 'Background' 10 'Button'
+          $matches=FindControl 'Retry' 10 'Button'
+          $record=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+          if ($record.screens.Count -ne 0 -or $record.bar -lt 0 -or $record.plate -notin 'a','b') { throw 'Expected protected desktop and saved engraving & taskbar' }
+          if ([DonnaRecoveryProbe]::Picture() -ne $probe -or [DonnaRecoveryProbe]::AutoHide() -ne 1) { throw 'Expected initial picture and applied auto-hide' }
+          if (!$applied.prefs.islandHover -or $applied.hoverRevision -ne 1 -or $applied.prefs.notchWidth -ne 102) { throw 'The upgrade did not preserve profile width and enable hover' }
+          $plate=$record.plate
+          Write-Host 'In-app setup kept Spotlight, applied the taskbar and engraving, and offered Retry.'
+          $null=New-ItemProperty -Path $modeKey -Name BackgroundType -PropertyType DWord -Value 0 -Force
+          Activate 'Retry'
+          NativeDialog 'Enable' -paper
+          $after=Get-Content -Raw "$history\desktop.json" | ConvertFrom-Json
+          if ($after.plate -ne $plate -or $after.bar -ne $record.bar -or $after.screens.Count -lt 1 -or $after.paperPending) { throw 'Wallpaper retry repeated setup or left an incomplete recovery record' }
+          if ([DonnaRecoveryProbe]::Picture() -notlike "$history\Art\$plate\iron*.png") { throw 'Retry did not reach the live desktop' }
+          Activate 'Donna Home'
+          Write-Host 'Verified UI retry changed just the wallpaper. Upgraded hover and prior width both persisted.'
+
+          '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\DonnaRetry.ps1" -Encoding UTF8
       - name: Exercise both themes, Files, tray, Scratchpad, Explorer integration, restore and portable launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: |
@@ -503,9 +528,9 @@ jobs:
             }
           }
           '@
-          function NativeDialog([ValidateSet('Enable','Restore')][string]$action) {
+          function NativeDialog([ValidateSet('Enable','Restore')][string]$action,[switch]$paper) {
             if ($env:GITHUB_ACTIONS -ne 'true' -or $app.Path -ne "$root\Donna Desk.exe") { throw 'Not the installed Donna test process' }
-            $question = if ($action -eq 'Enable') { 'Add Open in Donna Files to the Explorer folder menu?' } else { 'Restore your Windows desktop?' }
+            $question = if ($paper) { 'Set both Donna wallpapers and remember the current pictures?' } elseif ($action -eq 'Enable') { 'Add Open in Donna Files to the Explorer folder menu?' } else { 'Restore your Windows desktop?' }
             $until = [DateTime]::UtcNow.AddSeconds(13)
             do {
               foreach ($window in $uia::RootElement.FindAll($scope::Children, $processFilter)) {
@@ -543,6 +568,8 @@ jobs:
           }
           $intro = FindControl 'Your name or initials' 50 'Value'
           FillText 'Your name or initials' 'Alex'
+          $modeKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+          $null=New-ItemProperty -Path $modeKey -Name BackgroundType -PropertyType DWord -Value 3 -Force
           Activate 'Save and apply'
           $prefs = "$env:LOCALAPPDATA\Donna Desk\Profile\desk.json"
           $limit = [DateTime]::UtcNow.AddSeconds(60)
@@ -561,6 +588,7 @@ jobs:
             throw 'Personalisation did not complete'
           }
           if ($applied.prefs.click -or $applied.prefs.drag -or $applied.prefs.clipboard) { throw 'Unexpected capture feature' }
+          . "$env:RUNNER_TEMP\DonnaRetry.ps1"
           VerifySaved
           $notchError=$null
           try { . "$env:RUNNER_TEMP\DonnaHover.ps1" } catch {
