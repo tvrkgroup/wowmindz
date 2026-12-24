@@ -13,12 +13,12 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            portable: f749fa33d2f012de89e32044e2b9ee017cd96ee515d03c5a2e7d2f944c46fc6c
-            digest: 89dec02eb0e408a8a106c9841714cc9e96affcfa24099bbbbd88504c5315d0ff
+            portable: 8966d90fd9409659cd1897cdc51a07a615e4c42bfc99e2752cf0673c6584ffb5
+            digest: 72f5aacdc2e5513d2d177f11552b9ff6e6f62611f4116b90b52108f262a96bf0
           - os: windows-11-arm
             target: arm64
-            portable: 4e60d242ba5682f69f9830bcad9579faa72811fd9e96f8fe13ebf061ec092548
-            digest: 7f1affebdd625e525d3fe3ed49f5ff3663c11ac56d9e14c5c3f00b3a6cd00ddb
+            portable: 183045d9490808670958608b5c0dd2bf0b1f559326168c29611f7a337707b2fa
+            digest: 8d960efc773ce0d9a0132eaa35cd2a76bb3a3f22ed6fed1e6315398a9d3ef217
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
@@ -41,7 +41,7 @@ jobs:
             Write-Host "Verified $name"
           }
           Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Setup.exe" setup.exe $env:HASH
-          Fetch 'Donna-Desk-Windows-Source.zip' src.zip d67a57f6d0b0b692cb512b24b110cd66f529eef6a6d105f888824a420cef3244
+          Fetch 'Donna-Desk-Windows-Source.zip' src.zip 07b2b734cee4998b711c70e8d215a2a5dee2c9c8158eb668d4e0dc8e4a06a83e
           Fetch "Donna-Desk-5.8.0-preview.5-$env:ARCH-Portable.zip" portable.zip ${{ matrix.portable }}
           $root = $root.Replace('5.8.0-preview.5','5.7.0-preview.4')
           $previous = if ($env:ARCH -eq 'arm64') { '4117316e22b4fe9f382fdad8ee0b67f42aae6f25e97a1c2057c6c7856d6972b3' } else { '3db2596bee543ba2132804854b55a5990efc06495adf698aef9568da3f4e314f' }
@@ -369,6 +369,18 @@ jobs:
           } while ([DateTime]::UtcNow -lt $until)
           if ($v.tasks.Count -ne 3 -or ($v.tasks.text -join ',') -ne 'bread,milk,eggs') { throw 'Donna Voice did not save the reviewed shopping list' }
           if ($v.prefs.memory -or $v.prefs.hotkeys -or $v.history.Count) { throw 'Unexpected default listening or history setting' }
+          Activate 'Back to voice'
+          $fixtures = [Environment]::GetFolderPath('MyDocuments')
+          if (!$fixtures -or !(Test-Path -LiteralPath $fixtures)) { throw 'Missing disposable Documents folder' }
+          $testName = 'Donna Exam Notes Preview Five.txt'
+          $testFile = Join-Path $fixtures $testName
+          if (Test-Path -LiteralPath $testFile) { throw 'Expected a clean test folder' }
+          [System.IO.File]::WriteAllText($testFile,'Only the name should be searched')
+          FillText 'Voice or typed request' 'Search my documents for Donna Exam Notes'
+          Activate 'Run request'
+          $null=FindControl $testName 20
+          $null=FindControl 'Show' 10 'Button'
+          Write-Host 'Local search found the test file by name in the requested folder.'
           Activate 'Close and stop listening'
           $null = ReadDeskIdle
           Write-Host 'Verified installed Donna Voice panel, list command and opt-in defaults.'
@@ -651,10 +663,10 @@ jobs:
         include:
           - os: windows-2025
             target: x64
-            digest: 89dec02eb0e408a8a106c9841714cc9e96affcfa24099bbbbd88504c5315d0ff
+            digest: 72f5aacdc2e5513d2d177f11552b9ff6e6f62611f4116b90b52108f262a96bf0
           - os: windows-11-arm
             target: arm64
-            digest: 7f1affebdd625e525d3fe3ed49f5ff3663c11ac56d9e14c5c3f00b3a6cd00ddb
+            digest: 8d960efc773ce0d9a0132eaa35cd2a76bb3a3f22ed6fed1e6315398a9d3ef217
     runs-on: ${{ matrix.os }}
     timeout-minutes: 28
     env:
