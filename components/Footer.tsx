@@ -34,6 +34,7 @@ export default async function Footer() {
           {links.some((link) => link.key === "academics") && (
             <div>
               <h4>Services</h4>
+              <Link href="/campuslexa">CampusLexa school and college ERP</Link>
               {capabilities.map((item) => (
                 <Link key={item.anchor} href={`/services#${item.anchor}`}>{item.title}</Link>
               ))}

@@ -25,7 +25,7 @@ const divisions = [
     label: "Education",
     status: "Available now",
     icon: "m2 8 10-5 10 5-10 5L2 8Zm4 2v6q6 5 12 0v-6m4-2v9",
-    description: "Run an academy with branded courses, assessments, live quizzes and learner progress in one workspace.",
+    description: "Manage a school, college or academy with campus records, courses, assessments and live quizzes.",
     path: "edlexa",
   },
   {
@@ -267,11 +267,16 @@ export default async function ServicesPage() {
           <div id="learning" className={styles.sectionIntro}>
             <div>
               <p className={styles.kicker}>03 / Inside EdLexa</p>
-              <h2 id="tools-title">Tools for your academy.</h2>
+              <h2 id="tools-title">Tools for education.</h2>
             </div>
-            <p>Plan a course, assess individual progress or bring a whole room into a live quiz.</p>
+            <p>Run a campus, plan a course, assess progress or bring a whole room into a live quiz.</p>
           </div>
           <div className={styles.tools}>
+            <Link href="/campuslexa">
+              <h3>CampusLexa</h3>
+              <p>School and college ERP for admissions, attendance, assignment submissions, results and fees.</p>
+              <Arrow />
+            </Link>
             {products.map((product) => (
               <a key={product.name} href={lexaMentUrl + product.path} target="_blank" rel="noopener noreferrer">
                 <h3>{product.name}</h3>

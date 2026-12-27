@@ -140,3 +140,21 @@ test("logo, site icons and company share image have the advertised PNG dimension
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [width, height], url);
   }
 });
+
+test("CampusLexa links schools and colleges to the ERP, setup guide and inquiry form", async () => {
+  const path = "/campuslexa";
+  const { doc, title } = await page(path);
+  assert.match(title, /CampusLexa.*School.*College ERP/);
+  assert.equal(doc.querySelector("main h1").text, "CampusLexa");
+  assert.ok(home.doc.querySelector('main a[href="/campuslexa"]'));
+  assert.ok(home.doc.querySelector('footer a[href="/campuslexa"]'));
+  assert.ok((await page("/services")).doc.querySelector('main a[href="/campuslexa"]'));
+  assert.ok(doc.querySelector('a[href="https://lms.wowmindz.com/edlexa/campuslexa"]'));
+  assert.ok(doc.querySelector('a[href="https://lms.wowmindz.com/help#campus-access"]'));
+  assert.ok(doc.querySelector('a[href="/contact?product=campuslexa"]'));
+  assert.match(doc.querySelector("main").text, /photos.*PDF/);
+  const scripts = doc.querySelectorAll('script[type="application/ld+json"]');
+  assert.ok(scripts.map(s => JSON.parse(s.rawText)).some(s => s["@type"] === "WebApplication" && s.url === origin + path));
+  const xml = await read("/sitemap.xml", /xml/);
+  assert.ok(xml.includes("<loc>" + origin + path + "</loc>"));
+});

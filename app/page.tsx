@@ -4,6 +4,7 @@ import RoadformProduct from "@/components/RoadformProduct";
 import DonnaProduct from "@/components/DonnaProduct";
 import Nav from "@/components/Nav";
 import Arrow from "@/components/Arrow";
+import CampusProduct from "@/components/CampusProduct";
 import StudioHero from "@/components/StudioHero";
 import { getSiteConfig } from "@/lib/site-config";
 import { enforcePageVisibility } from "@/lib/page-visibility";
@@ -59,6 +60,7 @@ export default async function Home() {
             })}
           </div>
         </section>
+        {services && <CampusProduct className={styles.section} />}
         <DonnaProduct className={styles.section} />
         <RoadformProduct className={styles.section} />
         {services && (

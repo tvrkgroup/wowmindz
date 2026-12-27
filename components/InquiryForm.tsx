@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import CustomSelect from "./CustomSelect";
 import Arrow from "./Arrow";
@@ -29,7 +30,10 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const search = useSearchParams();
+  const [message, setMessage] = useState(search.get("product") === "campuslexa"
+    ? "I’d like to discuss setting up CampusLexa for our institution. Please share pricing and onboarding details."
+    : "");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
