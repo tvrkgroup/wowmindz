@@ -25,6 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     if (key === "academics") {
       paths.add("/campuslexa");
+      paths.add("/lexament");
       // Services links some projects directly to external websites.
       const { featured, additional } = portfolio(config.projects);
       for (const item of [...featured, ...additional]) {

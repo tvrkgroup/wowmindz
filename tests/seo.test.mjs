@@ -96,7 +96,7 @@ test("sitemap contains unique public pages that are indexable and self-canonical
     assert.ok(!paths.has(url.pathname), "Duplicate sitemap URL " + url.href);
     paths.add(url.pathname);
   }
-  for (const path of ["/", "/about", "/services"]) {
+  for (const path of ["/", "/about", "/services", "/lexament"]) {
     assert.ok(paths.has(path), "Missing public page " + path);
   }
   paths.delete("/");
@@ -157,4 +157,24 @@ test("CampusLexa links schools and colleges to the ERP, setup guide and inquiry 
   assert.ok(scripts.map(s => JSON.parse(s.rawText)).some(s => s["@type"] === "WebApplication" && s.url === origin + path));
   const xml = await read("/sitemap.xml", /xml/);
   assert.ok(xml.includes("<loc>" + origin + path + "</loc>"));
+});
+
+test("LexaMent is discoverable and each product has a distinct destination", async () => {
+  const { doc } = await page("/lexament");
+  const services = await page("/services");
+  for (const source of [home.doc, services.doc]) {
+    assert.ok(source.querySelector('main a[href="/lexament"]'));
+  }
+  assert.ok(home.doc.querySelector('footer a[href="/lexament"]'));
+  const links = doc.querySelectorAll('main a[href^="https://lms.wowmindz.com/"]').map(a => a.getAttribute("href"));
+  assert.equal(links.length, new Set(links).size);
+  for (const path of ["edlexa", "medlexa", "bldlexa", "staylexa", "dinelexa"]) {
+    assert.ok(doc.querySelector("article#" + path));
+    assert.ok(doc.querySelector('a[href="#' + path + '"]'));
+    assert.ok(links.includes("https://lms.wowmindz.com/" + path));
+  }
+  for (const path of ["edlexa/campuslexa", "courselexa", "quizlexa", "edlexa/tiklexa", "hrlexa", "collections"]) {
+    assert.ok(links.includes("https://lms.wowmindz.com/" + path), path);
+  }
+  assert.ok(doc.querySelector('main a[href="/contact?product=lexament"]'));
 });

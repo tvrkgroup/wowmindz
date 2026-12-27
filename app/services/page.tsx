@@ -9,6 +9,7 @@ import { brandLogo } from "@/config/template-config";
 import { capabilities } from "@/content/home-content";
 import { lexaMentUrl, portfolio } from "@/content/portfolio";
 import WorkShowcase from "@/components/projects/WorkShowcase";
+import { divisions, education as products } from "@/content/lexament";
 import Arrow from "@/components/Arrow";
 import styles from "./services.module.css";
 import { pageMetadata } from "@/lib/seo";
@@ -16,53 +17,8 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata = pageMetadata(
   "/services",
   "Services & Products",
-  "Explore WowMindz websites, apps and automation, LexaMent and its EdLexa, MedLexa and BldLexa divisions, and Donna Desk for Mac and Windows 11.",
+  "Explore WowMindz websites, apps and automation, all five LexaMent divisions, and Donna Desk for Mac and Windows 11.",
 );
-
-const divisions = [
-  {
-    name: "EdLexa",
-    label: "Education",
-    status: "Available now",
-    icon: "m2 8 10-5 10 5-10 5L2 8Zm4 2v6q6 5 12 0v-6m4-2v9",
-    description: "Manage a school, college or academy with campus records, courses, assessments and live quizzes.",
-    path: "edlexa",
-  },
-  {
-    name: "MedLexa",
-    label: "Healthcare",
-    status: "Early access",
-    icon: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
-    description: "A hospital workspace for reception, clinical teams and administrators to coordinate patient visits.",
-    path: "medlexa",
-  },
-  {
-    name: "BldLexa",
-    label: "Construction",
-    status: "Early access",
-    icon: "M2 21h20M4 21V6l10-3v18m0-12 6 2v10M8 9h2m-2 4h2m-2 4h2",
-    description: "A project workspace for field teams and engineers to organise site work, drawings and costs.",
-    path: "bldlexa",
-  },
-];
-
-const products = [
-  {
-    name: "CourseLexa",
-    description: "Build courses, publish lessons and track progress in a branded academy.",
-    path: "courselexa",
-  },
-  {
-    name: "QuizLexa",
-    description: "Organise question banks, sell mock tests and review assessment reports.",
-    path: "quizlexa",
-  },
-  {
-    name: "TikLexa",
-    description: "Host a live quiz and let participants join the session with a six-digit code.",
-    path: "edlexa/tiklexa",
-  },
-];
 
 export default async function ServicesPage() {
   await enforcePageVisibility("academics");
@@ -233,9 +189,9 @@ export default async function ServicesPage() {
               <h2 id="lms-title">Meet LexaMent.</h2>
               <p className={styles.description}>One modular platform from WowMindz, with a dedicated workspace for each industry.</p>
             </div>
-            <a href={lexaMentUrl} className="button" target="_blank" rel="noopener noreferrer">
-              Explore LexaMent <Arrow direction="up-right" />
-            </a>
+            <Link href="/lexament" className="button">
+              Explore LexaMent <Arrow />
+            </Link>
           </div>
           <div className={styles.divisions}>
             {divisions.map((division) => (
@@ -245,12 +201,9 @@ export default async function ServicesPage() {
                   <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d={division.icon} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
                   </svg>
-                  <span className={division.status === "Available now" ? styles.status : styles.upcomingStatus}>
-                    {division.status}
-                  </span>
+                  <span className={styles.industry}>{division.label}</span>
                 </div>
                 <h3>{division.name}</h3>
-                <span className={styles.industry}>{division.label}</span>
                 <p>{division.description}</p>
                 <span className={styles.open}>Explore {division.name} <Arrow direction="up-right" /></span>
               </a>
@@ -277,7 +230,7 @@ export default async function ServicesPage() {
               <p>School and college ERP for admissions, attendance, assignment submissions, results and fees.</p>
               <Arrow />
             </Link>
-            {products.map((product) => (
+            {products.filter(product => product.name !== "CampusLexa").map((product) => (
               <a key={product.name} href={lexaMentUrl + product.path} target="_blank" rel="noopener noreferrer">
                 <h3>{product.name}</h3>
                 <p>{product.description}</p>

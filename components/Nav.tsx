@@ -48,7 +48,7 @@ export default function Nav() {
   const pathname = usePathname();
   const config = useSiteConfig();
   const safeLinks = getPrimaryNavigation(config);
-  const products = safeLinks.some((link) => link.key === "academics") ? "/#campuslexa" : "/#donna-desk";
+  const products = safeLinks.some(link => link.key === "academics") ? "/#products" : "/#donna-desk";
   const contact = safeLinks.find((link) => link.key === "contact");
   const nameLines = config.schoolNameShort
     ? splitHeaderName(config.schoolNameShort)
@@ -143,7 +143,7 @@ export default function Nav() {
               {link.label}
             </Link>
           ))}
-          <Link href={products} className={pathname === "/campuslexa" ? "is-active" : undefined} onClick={() => setOpen(false)}
+          <Link href={products} className={pathname === "/lexament" || pathname === "/campuslexa" ? "is-active" : undefined} onClick={() => setOpen(false)}
             style={{ ["--item-index" as string]: String(safeLinks.length) }}>
             Products
           </Link>
@@ -178,7 +178,7 @@ export default function Nav() {
                 {link.label}
               </Link>
             ))}
-            <Link href={products} className={pathname === "/campuslexa" ? "is-active" : undefined}>Products</Link>
+            <Link href={products} className={pathname === "/lexament" || pathname === "/campuslexa" ? "is-active" : undefined}>Products</Link>
           </nav>
           <div className="nav-actions">
             {contact && (

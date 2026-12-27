@@ -38,7 +38,7 @@ export default async function Footer() {
               {capabilities.map((item) => (
                 <Link key={item.anchor} href={`/services#${item.anchor}`}>{item.title}</Link>
               ))}
-              <Link href="/services#management">Management platforms</Link>
+              <Link href="/lexament">LexaMent management software</Link>
             </div>
           )}
           <div>

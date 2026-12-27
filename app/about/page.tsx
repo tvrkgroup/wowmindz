@@ -5,7 +5,6 @@ import Arrow from "@/components/Arrow";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
 import { getTemplateFeatureFlags } from "@/config/template-config";
-import { lexaMentUrl } from "@/content/portfolio";
 import { aboutSchema, COMPANY_PROFILES, FOUNDER as founder, FOUNDED, pageMetadata } from "@/lib/seo";
 import styles from "./company.module.css";
 
@@ -85,7 +84,7 @@ export default async function AboutPage() {
             </div>
             <div>
               <dt>Platform</dt>
-              <dd><a href={lexaMentUrl}>LexaMent <Arrow direction="up-right" /></a></dd>
+              <dd><Link href="/lexament">LexaMent <Arrow /></Link></dd>
             </div>
           </dl>
         </section>
