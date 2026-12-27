@@ -212,7 +212,7 @@
 }
 .index {
   display: grid;
-  grid-template-columns: 1.28fr 1fr 1fr 1fr;
+  grid-template-columns: 1.28fr repeat(4, 1fr);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -531,7 +531,7 @@
   .hero .actions a { font-size: 0.82rem; gap: 7px; }
   .hero .actions a:first-child { padding-inline: 14px; min-height: 46px; }
   .hero .actions svg { width: 16px; }
-  .index { grid-template-columns: 1.4fr 1fr 1.1fr 1fr; }
+  .index { grid-template-columns: 1.4fr repeat(4, 1fr); }
   .sectionIntro { gap: 24px; }
   .moreServices { grid-template-columns: 1fr; }
   .moreServices article + article { scroll-margin-top: 0; }

@@ -33,5 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   paths.add("/workplace-policy");
+  for (const path of ["/roadform", "/roadform/drives", "/roadform/garage", "/roadform/stories"]) paths.add(path);
   return Array.from(paths, (path) => ({ url: SITE_URL + path }));
 }
