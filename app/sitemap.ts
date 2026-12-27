@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const config = await getSiteConfig();
-  const paths = new Set<string>();
+  const paths = new Set<string>(["/lexa"]);
 
   for (const { key, href } of Object.values(TEMPLATE_PAGE_REGISTRY)) {
     if (!isPageVisibleInTemplate(config, key)) continue;

@@ -41,7 +41,7 @@ export default async function ContactPage() {
               loading="lazy" referrerPolicy="no-referrer-when-downgrade" title="Office location" />
           )}
         </section>
-        <section className="card contact-form-card">
+        <section className="card contact-form-card" id="inquiry">
           <h2>Send a message</h2>
           <InquiryForm siteKey={inquirySiteKey()} />
         </section>

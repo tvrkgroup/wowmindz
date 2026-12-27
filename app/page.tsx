@@ -2,6 +2,7 @@ import Link from "next/link";
 import Footer from "@/components/Footer";
 import RoadformProduct from "@/components/RoadformProduct";
 import LexaProduct from "@/components/LexaProduct";
+import LexaDesktopProduct from "@/components/LexaDesktopProduct";
 import DonnaProduct from "@/components/DonnaProduct";
 import Nav from "@/components/Nav";
 import Arrow from "@/components/Arrow";
@@ -63,6 +64,7 @@ export default async function Home() {
         </section>
         {services && <LexaProduct compact className={styles.section} />}
         {services && <CampusProduct className={styles.section} />}
+        <LexaDesktopProduct className={styles.section} />
         <DonnaProduct className={styles.section} />
         <RoadformProduct className={styles.section} />
         {services && (

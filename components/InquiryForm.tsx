@@ -31,7 +31,9 @@ export default function InquiryForm({ siteKey }: { siteKey: string | null }) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const search = useSearchParams();
-  const [message, setMessage] = useState(search.get("product") === "campuslexa"
+  const [message, setMessage] = useState(search.get("product") === "lexa"
+    ? "I’d like a walkthrough of Lexa for Mac and Windows. Please share the private preview details."
+    : search.get("product") === "campuslexa"
     ? "I’d like to discuss setting up CampusLexa for our institution. Please share pricing and onboarding details."
     : search.get("product") === "lexament"
       ? "I’d like to discuss LexaMent for my team. We need help with "

@@ -2,6 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import RoadformProduct from "@/components/RoadformProduct";
+import LexaDesktopProduct from "@/components/LexaDesktopProduct";
 import DonnaProduct from "@/components/DonnaProduct";
 import { enforcePageVisibility } from "@/lib/page-visibility";
 import { getSiteConfig } from "@/lib/site-config";
@@ -252,6 +253,7 @@ export default async function ServicesPage() {
           </aside>
         </section>
 
+        <LexaDesktopProduct className={styles.product} />
         <DonnaProduct className={styles.product} />
         <RoadformProduct className={styles.product} />
         <section data-flow className={`container ${styles.outro}`}>
